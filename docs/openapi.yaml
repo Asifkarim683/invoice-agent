@@ -1,0 +1,620 @@
+openapi: 3.0.3
+info:
+  title: Invoice and Expense Processing API
+  version: 1.0.0
+  description: >
+    REST API of the Spring Boot service. All paths are under /api/v1.
+    Authenticated endpoints require a Bearer access token. Errors use a generic body with a trace ID.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+  - name: Invoices
+  - name: Categories
+  - name: Dashboard
+  - name: Reports
+  - name: Admin
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Create a USER account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201': { description: Account created }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in; sets the refresh cookie and returns an access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '423': { description: Account temporarily locked }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate the refresh cookie and return a new access token
+      security: []
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the refresh token and clear the cookie
+      responses:
+        '204': { description: Logged out }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /invoices:
+    post:
+      tags: [Invoices]
+      summary: Upload one or more invoice files (max 10 files, 10 MB each; PDF, PNG, JPG)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  maxItems: 10
+                  items: { type: string, format: binary }
+      responses:
+        '207':
+          description: Per-file results
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/UploadResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    get:
+      tags: [Invoices]
+      summary: List invoices (USER sees own only)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/InvoiceStatus' } }
+        - { name: q, in: query, description: Vendor or invoice number, schema: { type: string, maxLength: 100 } }
+        - { name: categoryId, in: query, schema: { type: string, format: uuid } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Page of invoices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoicePage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /invoices/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/InvoiceId' }
+    get:
+      tags: [Invoices]
+      summary: Invoice detail with data, line items, and validation results
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Invoices]
+      summary: Delete an invoice (ADMIN only)
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /invoices/{id}/data:
+    parameters:
+      - { $ref: '#/components/parameters/InvoiceId' }
+    patch:
+      tags: [Invoices]
+      summary: Correct extracted data and line items (REVIEWER, ADMIN); re-runs deterministic validation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorrectionRequest' }
+      responses:
+        '200':
+          description: Updated invoice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /invoices/{id}/approve:
+    parameters:
+      - { $ref: '#/components/parameters/InvoiceId' }
+    post:
+      tags: [Invoices]
+      summary: Approve (REVIEWER not own uploads, ADMIN); blocked while a BLOCKING failure remains
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: Blocking validation failures remain }
+  /invoices/{id}/reject:
+    parameters:
+      - { $ref: '#/components/parameters/InvoiceId' }
+    post:
+      tags: [Invoices]
+      summary: Reject with a reason (REVIEWER, ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 255 }
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /invoices/{id}/reprocess:
+    parameters:
+      - { $ref: '#/components/parameters/InvoiceId' }
+    post:
+      tags: [Invoices]
+      summary: Re-run the agents (REVIEWER, ADMIN; status FAILED or NEEDS_REVIEW)
+      responses:
+        '202': { description: Reprocessing started }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /invoices/{id}/file:
+    parameters:
+      - { $ref: '#/components/parameters/InvoiceId' }
+    get:
+      tags: [Invoices]
+      summary: Download or preview the original file (authorized; nosniff)
+      responses:
+        '200':
+          description: File content
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /categories:
+    get:
+      tags: [Categories]
+      summary: List categories (active only unless ADMIN)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Category' }
+    post:
+      tags: [Categories]
+      summary: Create a category (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /categories/{id}:
+    patch:
+      tags: [Categories]
+      summary: Rename or deactivate a category (ADMIN)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /dashboard/summary:
+    get:
+      tags: [Dashboard]
+      summary: Dashboard figures for a month (scoped to the caller's access)
+      parameters:
+        - { name: month, in: query, description: 'Format YYYY-MM; default current month', schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardSummary' }
+  /reports/monthly/{period}:
+    parameters:
+      - { name: period, in: path, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+    get:
+      tags: [Reports]
+      summary: Get a saved monthly report (REVIEWER, ADMIN)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthlyReport' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Reports]
+      summary: Generate or regenerate the monthly report (REVIEWER, ADMIN)
+      responses:
+        '200':
+          description: Generated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthlyReport' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/export:
+    get:
+      tags: [Reports]
+      summary: Export approved invoices as CSV (REVIEWER, ADMIN)
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv: { schema: { type: string } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: List users (ADMIN)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/users/{id}:
+    patch:
+      tags: [Admin]
+      summary: Change role or active flag (ADMIN; not on self)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+                isActive: { type: boolean }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/audit-log:
+    get:
+      tags: [Admin]
+      summary: Query the audit log (ADMIN)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 50, maximum: 100 } }
+        - { name: actorType, in: query, schema: { type: string, enum: [USER, AGENT, SYSTEM] } }
+        - { name: action, in: query, schema: { type: string, maxLength: 60 } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuditEntry' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    InvoiceId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing, invalid, or expired credentials
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Role not allowed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found (also returned when the caller does not own the resource)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Version conflict or duplicate
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: Rate limited
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      properties:
+        timestamp: { type: string, format: date-time }
+        status: { type: integer }
+        code: { type: string, example: ACCESS_DENIED }
+        message: { type: string, example: You do not have access to this resource. }
+        traceId: { type: string }
+    Role:
+      type: string
+      enum: [USER, REVIEWER, ADMIN]
+    InvoiceStatus:
+      type: string
+      enum: [UPLOADED, PROCESSING, NEEDS_REVIEW, AUTO_APPROVED, APPROVED, REJECTED, FAILED]
+    RegisterRequest:
+      type: object
+      required: [fullName, email, password]
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, format: password, minLength: 10, maxLength: 128 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    TokenResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        expiresInSeconds: { type: integer, example: 900 }
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    UploadResult:
+      type: object
+      properties:
+        filename: { type: string }
+        accepted: { type: boolean }
+        invoiceId: { type: string, format: uuid, nullable: true }
+        reason: { type: string, nullable: true }
+    Category:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        isActive: { type: boolean }
+    CategoryRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 2, maxLength: 60 }
+        description: { type: string, maxLength: 255 }
+        isActive: { type: boolean }
+    InvoiceSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        vendorName: { type: string, nullable: true }
+        invoiceNumber: { type: string, nullable: true }
+        invoiceDate: { type: string, format: date, nullable: true }
+        totalAmount: { type: number, format: double, nullable: true }
+        currency: { type: string, minLength: 3, maxLength: 3, nullable: true }
+        categoryName: { type: string, nullable: true }
+        overallConfidence: { type: number, minimum: 0, maximum: 1, nullable: true }
+        uploadedByName: { type: string }
+        createdAt: { type: string, format: date-time }
+    InvoicePage:
+      type: object
+      properties:
+        content:
+          type: array
+          items: { $ref: '#/components/schemas/InvoiceSummary' }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+    LineItem:
+      type: object
+      properties:
+        lineNo: { type: integer }
+        description: { type: string, maxLength: 500 }
+        quantity: { type: number, nullable: true }
+        unitPrice: { type: number, nullable: true }
+        lineTotal: { type: number }
+        categoryId: { type: string, format: uuid, nullable: true }
+        categoryConfidence: { type: number, minimum: 0, maximum: 1, nullable: true }
+    ValidationResult:
+      type: object
+      properties:
+        ruleCode: { type: string, example: TOTAL_MISMATCH }
+        severity: { type: string, enum: [BLOCKING, WARNING, INFO] }
+        passed: { type: boolean }
+        message: { type: string }
+    InvoiceDetail:
+      allOf:
+        - $ref: '#/components/schemas/InvoiceSummary'
+        - type: object
+          properties:
+            dueDate: { type: string, format: date, nullable: true }
+            subtotal: { type: number, nullable: true }
+            taxAmount: { type: number, nullable: true }
+            fieldConfidence:
+              type: object
+              additionalProperties: { type: number }
+            statusReason: { type: string, nullable: true }
+            lineItems:
+              type: array
+              items: { $ref: '#/components/schemas/LineItem' }
+            validationResults:
+              type: array
+              items: { $ref: '#/components/schemas/ValidationResult' }
+            version: { type: integer }
+    CorrectionRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, description: Current version for optimistic locking }
+        vendorName: { type: string, maxLength: 255 }
+        invoiceNumber: { type: string, maxLength: 100 }
+        invoiceDate: { type: string, format: date }
+        dueDate: { type: string, format: date }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        subtotal: { type: number }
+        taxAmount: { type: number }
+        totalAmount: { type: number }
+        lineItems:
+          type: array
+          items: { $ref: '#/components/schemas/LineItem' }
+    DashboardSummary:
+      type: object
+      properties:
+        month: { type: string, example: 2026-12 }
+        totalSpend: { type: number }
+        invoicesProcessed: { type: integer }
+        awaitingReview: { type: integer }
+        autoApprovedRate: { type: number, minimum: 0, maximum: 1 }
+        spendByCategory:
+          type: array
+          items:
+            type: object
+            properties:
+              category: { type: string }
+              amount: { type: number }
+        spendByMonth:
+          type: array
+          items:
+            type: object
+            properties:
+              month: { type: string }
+              amount: { type: number }
+        topVendors:
+          type: array
+          items:
+            type: object
+            properties:
+              vendor: { type: string }
+              amount: { type: number }
+              invoiceCount: { type: integer }
+    MonthlyReport:
+      type: object
+      properties:
+        period: { type: string, example: 2026-12 }
+        summary: { type: object, additionalProperties: true }
+        narrative: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        actorType: { type: string, enum: [USER, AGENT, SYSTEM] }
+        actorId: { type: string, format: uuid, nullable: true }
+        action: { type: string }
+        entityType: { type: string, nullable: true }
+        entityId: { type: string, nullable: true }
+        details: { type: object, additionalProperties: true, nullable: true }
+        createdAt: { type: string, format: date-time }

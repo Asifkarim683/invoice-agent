@@ -1,0 +1,43 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local storage & logs
+storage/
+logs/
+*.log
+
+# Java / Maven (backend)
+backend/target/
+target/
+*.jar
+*.war
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Python (agents)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / Vite (frontend)
+node_modules/
+frontend/dist/
+dist/
+*.local
+*.tsbuildinfo
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

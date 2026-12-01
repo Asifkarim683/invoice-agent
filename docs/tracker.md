@@ -1,0 +1,106 @@
+# Implementation Plan and Progress Tracker
+
+Project: Invoice and Expense Processing Agent System
+
+How to use: finish phases in order. A phase is done only when every task is ticked and its exit test passes. Record the result and date in the table. Update this file in the same commit that completes a task.
+
+Current phase: Phase 0
+
+## Progress summary
+
+| Phase | Name | Status | Finished | Exit test result |
+|---|---|---|---|---|
+| 0 | Project setup | Not started | | |
+| 1 | Extraction agent (standalone) | Not started | | |
+| 2 | Database and migrations | Not started | | |
+| 3 | Authentication and roles | Not started | | |
+| 4 | Upload, storage, and agent integration | Not started | | |
+| 5 | Categorization, validation, and workflow | Not started | | |
+| 6 | Frontend core | Not started | | |
+| 7 | Dashboard, reports, export, admin | Not started | | |
+| 8 | Hardening, deployment, and documentation | Not started | | |
+
+## Phase 0: Project setup
+- [ ] Create the monorepo with the layout from TRD section 11
+- [ ] Copy docs, AGENTS.md, README.md, and .env.example into the repo
+- [ ] Add .gitignore (covers .env, storage/, target/, node_modules/, __pycache__/)
+- [ ] Scaffold backend (Spring Boot), agents (FastAPI), frontend (Vite React TypeScript)
+- [ ] docker-compose.yml with MySQL, backend, and agents
+- [ ] GitHub Actions workflow that builds and tests each service
+- Exit test: `docker compose up` starts all services; `/actuator/health` and `/health` return OK; CI is green.
+
+## Phase 1: Extraction agent (standalone)
+- [ ] Create 50 synthetic invoices (varied layouts, 10 with seeded errors) and expected-values JSON
+- [ ] Implement PDF text extraction and OCR fallback
+- [ ] Implement Gemini extraction with a strict response schema and output validation
+- [ ] Add free-tier handling: concurrency limit and 429 backoff
+- [ ] Add `X-Internal-Key` check
+- [ ] Evaluation script that prints accuracy per field
+- Exit test: field accuracy of 90 percent or higher for vendor, invoice number, date, and total on the test set. Record the numbers.
+
+## Phase 2: Database and migrations
+- [ ] Flyway migrations for all tables in schema.md
+- [ ] Seed categories
+- [ ] JPA entities and repositories
+- [ ] Restricted database users (app and migration)
+- Exit test: migrations apply to an empty database; repository tests pass; the app user cannot UPDATE or DELETE `audit_log`.
+
+## Phase 3: Authentication and roles
+- [ ] Register, login, refresh, logout, me endpoints
+- [ ] BCrypt hashing, JWT access token, rotating hashed refresh tokens in httpOnly cookie
+- [ ] Lockout after 5 failed attempts
+- [ ] Role-based method security and global error handler (generic messages, trace ID)
+- [ ] Audit log writes for auth events
+- Exit test: all AUTH and RBAC cases in testing.md pass.
+
+## Phase 4: Upload, storage, and agent integration
+- [ ] Upload endpoint with size, extension, and magic-byte checks
+- [ ] File storage under UUID names and authorized download endpoint
+- [ ] Agent client (timeouts, retries, internal key)
+- [ ] Async processing job and status polling endpoint
+- [ ] Recovery of stuck PROCESSING invoices at startup
+- Exit test: uploading a valid invoice results in stored extracted data; a spoofed file type is rejected; killing the agent service results in FAILED.
+
+## Phase 5: Categorization, validation, and workflow
+- [ ] Categorization agent with corrections as examples
+- [ ] Deterministic validation rules from TRD section 7
+- [ ] LLM consistency check
+- [ ] Status decision logic and configuration (threshold, auto-approve switch)
+- [ ] Review actions: edit, approve, reject, reprocess, with segregation-of-duties rule
+- Exit test: all seeded errors are detected; zero wrong auto-approvals on the seeded-error set; category accuracy 80 percent or higher.
+
+## Phase 6: Frontend core
+- [ ] Design tokens and base components from design.md
+- [ ] Auth screens, protected routes, session-expiry modal
+- [ ] Upload screen with per-file results
+- [ ] Invoices list with filters and pagination
+- [ ] Invoice detail and review (S6) and review queue (S7)
+- Exit test: the uploader and reviewer journeys in app-flow.md work end to end; loading, empty, and error states exist on every screen.
+
+## Phase 7: Dashboard, reports, export, admin
+- [ ] Dashboard summary endpoint and screen
+- [ ] Report agent, monthly report endpoint and screen
+- [ ] CSV export
+- [ ] Admin screens: users, categories, audit log
+- Exit test: dashboard totals match a manual calculation on the test set; CSV opens correctly in a spreadsheet.
+
+## Phase 8: Hardening, deployment, and documentation
+- [ ] Complete every case in testing.md and record results
+- [ ] Security review against TRD section 8 (secrets scan, dependency scan, headers)
+- [ ] Mobile responsiveness pass
+- [ ] Deploy to Vercel and Railway; set production environment variables
+- [ ] Verify backup and restore procedure
+- [ ] Record metrics in README; architecture diagram; demo video; seeded demo data
+- Exit test: release checklist in README is fully ticked.
+
+## Decisions log
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-12-01 | Use the Gemini API free tier (Google AI Studio) as the LLM provider | Free, accepts PDFs and images, supports structured output; suits a portfolio budget |
+
+## Known issues
+
+| ID | Description | Phase found | Status |
+|---|---|---|---|
+| | | | |
