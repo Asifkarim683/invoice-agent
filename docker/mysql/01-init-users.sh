@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+DB_NAME="${MYSQL_DATABASE:-invoice_agent}"
+MIG_USER="${MIGRATION_DB_USERNAME:-invoice_migrator}"
+MIG_PASS="${MIGRATION_DB_PASSWORD:-dev_migrator_change_me}"
+
+mysql -u root -p"${MYSQL_ROOT_PASSWORD}" <<SQL
+CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '${MIG_USER}'@'%' IDENTIFIED BY '${MIG_PASS}';
+GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${MIG_USER}'@'%';
+FLUSH PRIVILEGES;
+SQL

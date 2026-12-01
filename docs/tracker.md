@@ -4,7 +4,7 @@ Project: Invoice and Expense Processing Agent System
 
 How to use: finish phases in order. A phase is done only when every task is ticked and its exit test passes. Record the result and date in the table. Update this file in the same commit that completes a task.
 
-Current phase: Phase 2
+Current phase: Phase 3
 
 ## Progress summary
 
@@ -12,7 +12,7 @@ Current phase: Phase 2
 |---|---|---|---|---|
 | 0 | Project setup | Done | 2026-12-01 | CI green (run 46671874052); local builds/tests and agent /health pass (`docker compose up` not run locally; Docker not installed) |
 | 1 | Extraction agent (standalone) | Done | 2026-12-01 | `gemini-3.5-flash-lite` on 50 invoices: vendor 98.0% (49/50), number 98.0% (49/50), date 98.0% (49/50), total 98.0% (49/50), median 2.73s; 8/8 pytest pass |
-| 2 | Database and migrations | Not started | | |
+| 2 | Database and migrations | Done | 2026-12-01 | Flyway V1/V2 applied on empty MySQL 8.0, Hibernate validate passed, 8/8 backend tests pass including restricted `audit_log` UPDATE/DELETE denial |
 | 3 | Authentication and roles | Not started | | |
 | 4 | Upload, storage, and agent integration | Not started | | |
 | 5 | Categorization, validation, and workflow | Not started | | |
@@ -39,11 +39,11 @@ Current phase: Phase 2
 - Exit test: field accuracy of 90 percent or higher for vendor, invoice number, date, and total on the test set. Record the numbers. (Recorded 2026-12-01 with `gemini-3.5-flash-lite`: vendor_name 49/50 = 98.0%, invoice_number 49/50 = 98.0%, invoice_date 49/50 = 98.0%, total_amount 49/50 = 98.0%, line_item_count 49/50 = 98.0%, median 2.73s; `invoice_40.pdf` hit free-tier 429 after retries.)
 
 ## Phase 2: Database and migrations
-- [ ] Flyway migrations for all tables in schema.md
-- [ ] Seed categories
-- [ ] JPA entities and repositories
-- [ ] Restricted database users (app and migration)
-- Exit test: migrations apply to an empty database; repository tests pass; the app user cannot UPDATE or DELETE `audit_log`.
+- [x] Flyway migrations for all tables in schema.md
+- [x] Seed categories
+- [x] JPA entities and repositories
+- [x] Restricted database users (app and migration)
+- Exit test: migrations apply to an empty database; repository tests pass; the app user cannot UPDATE or DELETE `audit_log`. (Verified 2026-12-01 against local MySQL 8.0 with restricted `invoice_app` user: 8/8 tests pass; CI also provisions separate migration and app accounts on MySQL 8.4.)
 
 ## Phase 3: Authentication and roles
 - [ ] Register, login, refresh, logout, me endpoints

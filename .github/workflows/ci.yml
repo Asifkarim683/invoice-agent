@@ -10,6 +10,18 @@ jobs:
   backend:
     name: Backend (Maven)
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-${{ github.run_id }}
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -u root -pci-root-${{ github.run_id }}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     defaults:
       run:
         working-directory: backend
@@ -20,7 +32,40 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Run tests
+      - name: Provision MySQL database and migration user
+        run: |
+          APP_PW=$(openssl rand -hex 16)
+          MIG_PW=$(openssl rand -hex 16)
+          echo "DB_PASSWORD=$APP_PW" >> "$GITHUB_ENV"
+          echo "SPRING_FLYWAY_PASSWORD=$MIG_PW" >> "$GITHUB_ENV"
+          mysql -h 127.0.0.1 -P 3306 -u root -pci-root-${{ github.run_id }} -e "
+            CREATE DATABASE IF NOT EXISTS invoice_agent CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+            CREATE USER IF NOT EXISTS 'ci_migrator'@'%' IDENTIFIED BY '${MIG_PW}';
+            GRANT ALL PRIVILEGES ON invoice_agent.* TO 'ci_migrator'@'%';
+            CREATE USER IF NOT EXISTS 'ci_app'@'%' IDENTIFIED BY '${APP_PW}';
+            GRANT SELECT ON invoice_agent.* TO 'ci_app'@'%';
+            FLUSH PRIVILEGES;"
+      - name: Run Flyway migrations on empty database
+        env:
+          MYSQL_TEST_ENABLED: "true"
+          DB_URL: jdbc:mysql://127.0.0.1:3306/invoice_agent
+          DB_USERNAME: ci_app
+          SPRING_FLYWAY_USER: ci_migrator
+        run: mvn -B test -Dtest=DatabaseMigrationAndRepositoryTests#seededCategoriesArePresent
+      - name: Restrict app user privileges (append-only audit_log)
+        run: |
+          sed -e "s/<DB_NAME>/invoice_agent/g" \
+              -e "s/<MIGRATION_USER>/ci_migrator/g" \
+              -e "s/<MIGRATION_PASSWORD>/$SPRING_FLYWAY_PASSWORD/g" \
+              -e "s/<APP_USER>/ci_app/g" \
+              -e "s/<APP_PASSWORD>/$DB_PASSWORD/g" \
+              db/grant-restricted-users.sql.template | mysql -h 127.0.0.1 -P 3306 -u root -pci-root-${{ github.run_id }}
+      - name: Run full backend tests
+        env:
+          MYSQL_TEST_ENABLED: "true"
+          DB_URL: jdbc:mysql://127.0.0.1:3306/invoice_agent
+          DB_USERNAME: ci_app
+          SPRING_FLYWAY_USER: ci_migrator
         run: mvn -B test
       - name: Build package
         run: mvn -B -DskipTests package

@@ -3,13 +3,16 @@ services:
     image: mysql:8.4
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-invoice_agent}
-      MYSQL_USER: ${MYSQL_USER:-invoice_app}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dev_change_me}
+      MYSQL_USER: ${MIGRATION_DB_USERNAME:-invoice_migrator}
+      MYSQL_PASSWORD: ${MIGRATION_DB_PASSWORD:-dev_migrator_change_me}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-dev_root_change_me}
+      DB_USERNAME: ${DB_USERNAME:-invoice_app}
+      DB_PASSWORD: ${DB_PASSWORD:-dev_change_me}
     ports:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./docker/mysql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
@@ -49,8 +52,10 @@ services:
       APP_ENV: ${APP_ENV:-development}
       SERVER_PORT: ${SERVER_PORT:-8080}
       DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-invoice_agent}
-      DB_USERNAME: ${DB_USERNAME:-${MYSQL_USER:-invoice_app}}
-      DB_PASSWORD: ${DB_PASSWORD:-${MYSQL_PASSWORD:-dev_change_me}}
+      DB_USERNAME: ${DB_USERNAME:-${MIGRATION_DB_USERNAME:-invoice_migrator}}
+      DB_PASSWORD: ${DB_PASSWORD:-${MIGRATION_DB_PASSWORD:-dev_migrator_change_me}}
+      SPRING_FLYWAY_USER: ${MIGRATION_DB_USERNAME:-invoice_migrator}
+      SPRING_FLYWAY_PASSWORD: ${MIGRATION_DB_PASSWORD:-dev_migrator_change_me}
       CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
       UPLOAD_DIR: /app/storage
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
