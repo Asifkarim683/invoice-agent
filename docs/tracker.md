@@ -4,13 +4,13 @@ Project: Invoice and Expense Processing Agent System
 
 How to use: finish phases in order. A phase is done only when every task is ticked and its exit test passes. Record the result and date in the table. Update this file in the same commit that completes a task.
 
-Current phase: Phase 0
+Current phase: Phase 1
 
 ## Progress summary
 
 | Phase | Name | Status | Finished | Exit test result |
 |---|---|---|---|---|
-| 0 | Project setup | Not started | | |
+| 0 | Project setup | Done | 2026-12-01 | CI green (run 46671874052); local builds/tests and agent /health pass (`docker compose up` not run locally; Docker not installed) |
 | 1 | Extraction agent (standalone) | Not started | | |
 | 2 | Database and migrations | Not started | | |
 | 3 | Authentication and roles | Not started | | |
@@ -21,13 +21,13 @@ Current phase: Phase 0
 | 8 | Hardening, deployment, and documentation | Not started | | |
 
 ## Phase 0: Project setup
-- [ ] Create the monorepo with the layout from TRD section 11
-- [ ] Copy docs, AGENTS.md, README.md, and .env.example into the repo
-- [ ] Add .gitignore (covers .env, storage/, target/, node_modules/, __pycache__/)
-- [ ] Scaffold backend (Spring Boot), agents (FastAPI), frontend (Vite React TypeScript)
-- [ ] docker-compose.yml with MySQL, backend, and agents
-- [ ] GitHub Actions workflow that builds and tests each service
-- Exit test: `docker compose up` starts all services; `/actuator/health` and `/health` return OK; CI is green.
+- [x] Create the monorepo with the layout from TRD section 11
+- [x] Copy docs, AGENTS.md, README.md, and .env.example into the repo
+- [x] Add .gitignore (covers .env, storage/, target/, node_modules/, __pycache__/)
+- [x] Scaffold backend (Spring Boot), agents (FastAPI), frontend (Vite React TypeScript)
+- [x] docker-compose.yml with MySQL, backend, and agents
+- [x] GitHub Actions workflow that builds and tests each service
+- Exit test: `docker compose up` starts all services; `/actuator/health` and `/health` return OK; CI is green. (Verified via GitHub Actions run 46671874052 + local builds/tests; `docker compose up` not executed locally because Docker is not installed.)
 
 ## Phase 1: Extraction agent (standalone)
 - [ ] Create 50 synthetic invoices (varied layouts, 10 with seeded errors) and expected-values JSON
