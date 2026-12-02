@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { invoicesApi } from '../api/endpoints';
@@ -33,6 +33,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   const closeDrawer = () => setDrawerOpen(false);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
 
   return (
     <div className="app-shell">
@@ -97,6 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               variant="secondary"
               className="menu-toggle"
               aria-label="Open navigation menu"
+              aria-expanded={drawerOpen}
               onClick={() => setDrawerOpen((prev) => !prev)}
             >
               Menu

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../api/client';
@@ -29,6 +29,7 @@ function isAllowedType(file: File): boolean {
 
 export function UploadPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { showToast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -129,9 +130,14 @@ export function UploadPage() {
   useEffect(() => {
     if (allAcceptedFinished && !notifiedFinishedRef.current) {
       notifiedFinishedRef.current = true;
+      void queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-recent-invoices'] });
+      void queryClient.invalidateQueries({ queryKey: ['review-queue'] });
+      void queryClient.invalidateQueries({ queryKey: ['review-queue-count'] });
       showToast('success', 'All uploaded invoices finished processing.');
     }
-  }, [allAcceptedFinished, showToast]);
+  }, [allAcceptedFinished, queryClient, showToast]);
 
   const handleUpload = async () => {
     if (selectedFiles.length === 0) return;

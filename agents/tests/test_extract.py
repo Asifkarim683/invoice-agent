@@ -395,3 +395,37 @@ def test_synthetic_dataset_and_evaluation_harness() -> None:
     assert summary["accuracy"]["invoice_number"] == 1.0
     assert summary["accuracy"]["invoice_date"] == 1.0
     assert summary["accuracy"]["total_amount"] == 1.0
+
+
+def test_schema_normalizes_varied_vendor_formats() -> None:
+    parsed = ExtractedInvoice.model_validate({
+        "vendor_name": "Zylker Electronics Hub",
+        "invoice_number": "INV-000001",
+        "invoice_date": "05 Aug 2024",
+        "due_date": "Aug 19, 2024",
+        "currency": "$",
+        "subtotal": "$2,227.00",
+        "tax_amount": "$111.35",
+        "total_amount": "$2,338.35",
+        "line_items": [
+            {
+                "line_no": 1,
+                "description": "Camera - DSLR camera",
+                "quantity": "1.00",
+                "unit_price": "$899.00",
+                "line_total": "$899.00",
+            }
+        ],
+        "field_confidence": {
+            "vendor_name": 0.96,
+            "total_amount": 0.95,
+        },
+        "overall_confidence": 0.95,
+    })
+    assert parsed.invoice_date == "2024-08-05"
+    assert parsed.due_date == "2024-08-19"
+    assert parsed.currency == "USD"
+    assert parsed.subtotal == 2227.0
+    assert parsed.tax_amount == 111.35
+    assert parsed.total_amount == 2338.35
+    assert parsed.field_confidence.due_date == 0.5

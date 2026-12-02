@@ -103,7 +103,7 @@ export function DashboardPage() {
             className="card stat-card-btn"
             onClick={() => {
               const range = monthDateRange(month);
-              navigate(`/invoices?status=APPROVED&from=${range.from}&to=${range.to}`);
+              navigate(`/invoices?from=${range.from}&to=${range.to}`);
             }}
           >
             <div className="text-small text-muted">Total spend ({month})</div>

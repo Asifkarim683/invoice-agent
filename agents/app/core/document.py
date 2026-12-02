@@ -73,7 +73,7 @@ def _parse_pdf(data: bytes, ocr_language: str) -> ExtractedDocument:
         pages_to_read = min(doc.page_count, MAX_PDF_PAGES)
         page_texts: list[str] = []
         for idx in range(pages_to_read):
-            page_texts.append(doc[idx].get_text("text") or "")
+            page_texts.append(doc[idx].get_text("text", sort=True) or "")
 
         combined_text = "\n".join(page_texts).strip()
         non_ws_len = len("".join(combined_text.split()))

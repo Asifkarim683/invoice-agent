@@ -14,7 +14,7 @@ import { TextInput } from '../components/Input';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorBanner, Skeleton, useToast } from '../components/StateBlocks';
 import { useAuth } from '../hooks/useAuth';
-import { formatDate } from '../utils/format';
+import { formatCurrency, formatDate } from '../utils/format';
 
 type DetailTab = 'data' | 'lines' | 'validation' | 'history';
 
@@ -125,7 +125,6 @@ export function InvoiceDetailPage() {
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
     queryFn: () => categoriesApi.list(),
-    enabled: isReviewerOrAdmin,
   });
 
   const historyQuery = useQuery({
@@ -438,6 +437,9 @@ export function InvoiceDetailPage() {
     return typeof val === 'number' && val < CONFIDENCE_THRESHOLD;
   };
   const sortedValidations = sortValidationResults(detail.validationResults);
+  const categoryNameById = new Map(
+    (categoriesQuery.data ?? []).map((cat) => [cat.id, cat.name])
+  );
 
   return (
     <div className="stack">
@@ -776,82 +778,105 @@ export function InvoiceDetailPage() {
                       {draft.lineItems.map((line, index) => (
                         <tr key={index}>
                           <td>
-                            <input
-                              aria-label={`Line ${index + 1} description`}
-                              className="input"
-                              disabled={!canEdit}
-                              value={line.description}
-                              onChange={(e) => {
-                                const next = [...draft.lineItems];
-                                next[index] = { ...next[index], description: e.target.value };
-                                setDraft({ ...draft, lineItems: next });
-                              }}
-                            />
+                            {canEdit ? (
+                              <input
+                                aria-label={`Line ${index + 1} description`}
+                                className="input"
+                                value={line.description}
+                                onChange={(e) => {
+                                  const next = [...draft.lineItems];
+                                  next[index] = { ...next[index], description: e.target.value };
+                                  setDraft({ ...draft, lineItems: next });
+                                }}
+                              />
+                            ) : (
+                              <span>{line.description}</span>
+                            )}
+                          </td>
+                          <td className={canEdit ? undefined : 'num'}>
+                            {canEdit ? (
+                              <input
+                                aria-label={`Line ${index + 1} quantity`}
+                                className="input num"
+                                type="number"
+                                step="0.01"
+                                value={line.quantity}
+                                onChange={(e) => {
+                                  const next = [...draft.lineItems];
+                                  next[index] = { ...next[index], quantity: e.target.value };
+                                  setDraft({ ...draft, lineItems: next });
+                                }}
+                              />
+                            ) : (
+                              <span>{line.quantity || '--'}</span>
+                            )}
+                          </td>
+                          <td className={canEdit ? undefined : 'num'}>
+                            {canEdit ? (
+                              <input
+                                aria-label={`Line ${index + 1} unit price`}
+                                className="input num"
+                                type="number"
+                                step="0.01"
+                                value={line.unitPrice}
+                                onChange={(e) => {
+                                  const next = [...draft.lineItems];
+                                  next[index] = { ...next[index], unitPrice: e.target.value };
+                                  setDraft({ ...draft, lineItems: next });
+                                }}
+                              />
+                            ) : (
+                              <span>
+                                {line.unitPrice
+                                  ? formatCurrency(Number(line.unitPrice), detail.currency)
+                                  : '--'}
+                              </span>
+                            )}
+                          </td>
+                          <td className={canEdit ? undefined : 'num'}>
+                            {canEdit ? (
+                              <input
+                                aria-label={`Line ${index + 1} total`}
+                                className="input num"
+                                type="number"
+                                step="0.01"
+                                value={line.lineTotal}
+                                onChange={(e) => {
+                                  const next = [...draft.lineItems];
+                                  next[index] = { ...next[index], lineTotal: e.target.value };
+                                  setDraft({ ...draft, lineItems: next });
+                                }}
+                              />
+                            ) : (
+                              <span>{formatCurrency(Number(line.lineTotal), detail.currency)}</span>
+                            )}
                           </td>
                           <td>
-                            <input
-                              aria-label={`Line ${index + 1} quantity`}
-                              className="input num"
-                              type="number"
-                              step="0.01"
-                              disabled={!canEdit}
-                              value={line.quantity}
-                              onChange={(e) => {
-                                const next = [...draft.lineItems];
-                                next[index] = { ...next[index], quantity: e.target.value };
-                                setDraft({ ...draft, lineItems: next });
-                              }}
-                            />
-                          </td>
-                          <td>
-                            <input
-                              aria-label={`Line ${index + 1} unit price`}
-                              className="input num"
-                              type="number"
-                              step="0.01"
-                              disabled={!canEdit}
-                              value={line.unitPrice}
-                              onChange={(e) => {
-                                const next = [...draft.lineItems];
-                                next[index] = { ...next[index], unitPrice: e.target.value };
-                                setDraft({ ...draft, lineItems: next });
-                              }}
-                            />
-                          </td>
-                          <td>
-                            <input
-                              aria-label={`Line ${index + 1} total`}
-                              className="input num"
-                              type="number"
-                              step="0.01"
-                              disabled={!canEdit}
-                              value={line.lineTotal}
-                              onChange={(e) => {
-                                const next = [...draft.lineItems];
-                                next[index] = { ...next[index], lineTotal: e.target.value };
-                                setDraft({ ...draft, lineItems: next });
-                              }}
-                            />
-                          </td>
-                          <td>
-                            <select
-                              aria-label={`Line ${index + 1} category`}
-                              className="select"
-                              disabled={!canEdit}
-                              value={line.categoryId}
-                              onChange={(e) => {
-                                const next = [...draft.lineItems];
-                                next[index] = { ...next[index], categoryId: e.target.value };
-                                setDraft({ ...draft, lineItems: next });
-                              }}
-                            >
-                              <option value="">Uncategorized</option>
-                              {(categoriesQuery.data ?? []).map((cat) => (
-                                <option key={cat.id} value={cat.id}>
-                                  {cat.name}
-                                </option>
-                              ))}
-                            </select>
+                            {canEdit ? (
+                              <select
+                                aria-label={`Line ${index + 1} category`}
+                                className="select"
+                                value={line.categoryId}
+                                onChange={(e) => {
+                                  const next = [...draft.lineItems];
+                                  next[index] = { ...next[index], categoryId: e.target.value };
+                                  setDraft({ ...draft, lineItems: next });
+                                }}
+                              >
+                                <option value="">Uncategorized</option>
+                                {(categoriesQuery.data ?? []).map((cat) => (
+                                  <option key={cat.id} value={cat.id}>
+                                    {cat.name}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span>
+                                {categoryNameById.get(line.categoryId) ||
+                                  detail.categoryName ||
+                                  'Uncategorized'}
+                              </span>
+                            )}
                           </td>
                           {canEdit ? (
                             <td>

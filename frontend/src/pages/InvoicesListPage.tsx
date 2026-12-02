@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../api/client';
 import { categoriesApi, invoicesApi, reportsApi } from '../api/endpoints';
@@ -36,6 +36,10 @@ export function InvoicesListPage() {
 
   const [searchDraft, setSearchDraft] = useState(q);
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    setSearchDraft(q);
+  }, [q]);
   const { showToast } = useToast();
   const isReviewerOrAdmin = user?.role === 'REVIEWER' || user?.role === 'ADMIN';
 
@@ -247,7 +251,6 @@ export function InvoicesListPage() {
                     <th>Invoice number</th>
                     <th>Date</th>
                     <th className="num">Total</th>
-                    <th>Currency</th>
                     <th>Category</th>
                     <th>Status</th>
                     <th>Uploaded by</th>
@@ -265,7 +268,6 @@ export function InvoicesListPage() {
                       <td className="mono">{inv.invoiceNumber || '--'}</td>
                       <td>{formatDate(inv.invoiceDate)}</td>
                       <td className="num">{formatCurrency(inv.totalAmount, inv.currency)}</td>
-                      <td>{inv.currency || '--'}</td>
                       <td>{inv.categoryName || '--'}</td>
                       <td>
                         <StatusBadge status={inv.status} />

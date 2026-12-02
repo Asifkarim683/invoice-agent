@@ -150,7 +150,7 @@
   gap: var(--space-3);
 }
 
-.menu-toggle {
+.btn.menu-toggle {
   display: none;
 }
 
@@ -407,7 +407,7 @@
   top: 0;
   background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
-  padding: var(--space-3) var(--space-3);
+  padding: var(--space-3) var(--space-2);
   text-align: left;
   font-size: 12px;
   line-height: 16px;
@@ -424,7 +424,7 @@
 
 .data-table td {
   height: 48px;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2);
   border-bottom: 1px solid var(--color-border);
   vertical-align: middle;
 }
@@ -769,7 +769,7 @@
     z-index: 40;
   }
 
-  .menu-toggle {
+  .btn.menu-toggle {
     display: inline-flex;
   }
 
