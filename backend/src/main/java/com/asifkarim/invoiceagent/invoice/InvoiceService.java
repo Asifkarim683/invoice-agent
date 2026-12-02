@@ -1,6 +1,10 @@
 package com.asifkarim.invoiceagent.invoice;
 
+import com.asifkarim.invoiceagent.agent.AgentRun;
+import com.asifkarim.invoiceagent.agent.AgentRunRepository;
 import com.asifkarim.invoiceagent.audit.AuditActorType;
+import com.asifkarim.invoiceagent.audit.AuditLog;
+import com.asifkarim.invoiceagent.audit.AuditLogRepository;
 import com.asifkarim.invoiceagent.audit.AuditService;
 import com.asifkarim.invoiceagent.auth.AuthenticatedUser;
 import com.asifkarim.invoiceagent.category.Category;
@@ -54,6 +58,8 @@ public class InvoiceService {
     private final InvoiceProcessingService processingService;
     private final ValidationService validationService;
     private final AuditService auditService;
+    private final AuditLogRepository auditLogRepository;
+    private final AgentRunRepository agentRunRepository;
     private final AppStorageProperties storageProperties;
     private final EntityManager entityManager;
 
@@ -69,6 +75,8 @@ public class InvoiceService {
         InvoiceProcessingService processingService,
         ValidationService validationService,
         AuditService auditService,
+        AuditLogRepository auditLogRepository,
+        AgentRunRepository agentRunRepository,
         AppStorageProperties storageProperties,
         EntityManager entityManager
     ) {
@@ -83,6 +91,8 @@ public class InvoiceService {
         this.processingService = processingService;
         this.validationService = validationService;
         this.auditService = auditService;
+        this.auditLogRepository = auditLogRepository;
+        this.agentRunRepository = agentRunRepository;
         this.storageProperties = storageProperties;
         this.entityManager = entityManager;
     }
@@ -179,7 +189,8 @@ public class InvoiceService {
         String query,
         String categoryId,
         LocalDate from,
-        LocalDate to
+        LocalDate to,
+        String sort
     ) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 100);
@@ -228,9 +239,10 @@ public class InvoiceService {
             return cb.and(predicates.toArray(Predicate[]::new));
         };
 
+        Sort.Direction direction = "asc".equalsIgnoreCase(sort) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Page<Invoice> pageResult = invoiceRepository.findAll(
             spec,
-            PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"))
+            PageRequest.of(safePage, safeSize, Sort.by(direction, "createdAt"))
         );
 
         List<String> ids = pageResult.getContent().stream().map(Invoice::getId).toList();
@@ -238,9 +250,14 @@ public class InvoiceService {
             ? Map.of()
             : invoiceDataRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(InvoiceData::getInvoiceId, Function.identity()));
+        Map<String, Long> blockingCountsByInvoiceId = ids.isEmpty()
+            ? Map.of()
+            : validationResultRepository.findAllByInvoiceIdInAndSeverityAndPassedFalse(ids, ValidationSeverity.BLOCKING)
+                .stream()
+                .collect(Collectors.groupingBy(r -> r.getInvoice().getId(), Collectors.counting()));
 
         List<InvoiceSummaryDto> content = pageResult.getContent().stream()
-            .map(inv -> toSummary(inv, dataByInvoiceId.get(inv.getId())))
+            .map(inv -> toSummary(inv, dataByInvoiceId.get(inv.getId()), blockingCountsByInvoiceId.getOrDefault(inv.getId(), 0L)))
             .toList();
 
         return new InvoicePageDto(
@@ -284,8 +301,67 @@ public class InvoiceService {
             invoice.getStatusReason(),
             lineItems,
             validations,
-            invoice.getVersion()
+            invoice.getVersion(),
+            invoice.getUploadedBy().getId(),
+            invoice.getMimeType(),
+            invoice.getOriginalFilename()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<InvoiceHistoryItemDto> getInvoiceHistory(String invoiceId, AuthenticatedUser currentUser) {
+        findAuthorizedInvoice(invoiceId, currentUser);
+        List<InvoiceHistoryItemDto> entries = new ArrayList<>();
+
+        for (AuditLog log : auditLogRepository.findAllByEntityTypeAndEntityIdOrderByCreatedAtDesc("invoice", invoiceId)) {
+            String detailsText = log.getDetails() != null && !log.getDetails().isEmpty()
+                ? log.getDetails().entrySet().stream()
+                    .map(e -> e.getKey() + ": " + e.getValue())
+                    .collect(Collectors.joining(", "))
+                : "";
+            entries.add(new InvoiceHistoryItemDto(
+                log.getCreatedAt(),
+                "AUDIT",
+                log.getActorType().name(),
+                log.getAction(),
+                detailsText
+            ));
+        }
+
+        for (Correction correction : correctionRepository.findAllByInvoiceIdOrderByCreatedAtDesc(invoiceId)) {
+            String actor = correction.getCorrectedBy() != null ? correction.getCorrectedBy().getFullName() : "Reviewer";
+            entries.add(new InvoiceHistoryItemDto(
+                correction.getCreatedAt(),
+                "CORRECTION",
+                actor,
+                "Field corrected: " + correction.getFieldName(),
+                (correction.getOldValue() != null ? correction.getOldValue() : "empty")
+                    + " -> "
+                    + (correction.getNewValue() != null ? correction.getNewValue() : "empty")
+            ));
+        }
+
+        for (AgentRun run : agentRunRepository.findAllByInvoiceIdOrderByCreatedAtAsc(invoiceId)) {
+            StringBuilder detail = new StringBuilder();
+            detail.append(run.getStatus().name()).append(" (").append(run.getDurationMs()).append(" ms)");
+            if (run.getModel() != null && !run.getModel().isBlank()) {
+                detail.append(" - ").append(run.getModel());
+            }
+            if (run.getErrorCode() != null && !run.getErrorCode().isBlank()) {
+                detail.append(" [").append(run.getErrorCode()).append("]");
+            }
+            entries.add(new InvoiceHistoryItemDto(
+                run.getCreatedAt(),
+                "AGENT_RUN",
+                "AGENT",
+                run.getAgentName().name() + " agent",
+                detail.toString()
+            ));
+        }
+
+        entries.sort(java.util.Comparator.comparing(InvoiceHistoryItemDto::timestamp,
+            java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        return entries;
     }
 
     @Transactional(readOnly = true)
@@ -674,7 +750,7 @@ public class InvoiceService {
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Invoice not found."));
     }
 
-    private InvoiceSummaryDto toSummary(Invoice invoice, InvoiceData data) {
+    private InvoiceSummaryDto toSummary(Invoice invoice, InvoiceData data, long blockingIssuesCount) {
         return new InvoiceSummaryDto(
             invoice.getId(),
             invoice.getStatus(),
@@ -686,7 +762,8 @@ public class InvoiceService {
             (data != null && data.getCategory() != null) ? data.getCategory().getName() : null,
             invoice.getOverallConfidence(),
             invoice.getUploadedBy().getFullName(),
-            invoice.getCreatedAt()
+            invoice.getCreatedAt(),
+            blockingIssuesCount
         );
     }
 }

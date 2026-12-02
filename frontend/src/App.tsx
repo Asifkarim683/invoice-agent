@@ -1,11 +1,159 @@
+import { Route, Routes } from 'react-router-dom';
+import { AppShell } from './components/AppShell';
+import { ToastProvider } from './components/StateBlocks';
+import { AuthProvider, ProtectedRoute, PublicOnlyRoute } from './hooks/useAuth';
+import { ComingSoonPage } from './pages/ComingSoonPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { ForbiddenPage } from './pages/ForbiddenPage';
+import { InvoiceDetailPage } from './pages/InvoiceDetailPage';
+import { InvoicesListPage } from './pages/InvoicesListPage';
+import { LoginPage } from './pages/LoginPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { ReviewQueuePage } from './pages/ReviewQueuePage';
+import { UploadPage } from './pages/UploadPage';
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          <PublicOnlyRoute>
+            <LoginPage />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <PublicOnlyRoute>
+            <RegisterPage />
+          </PublicOnlyRoute>
+        }
+      />
+
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <AppShell>
+              <DashboardPage />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/upload"
+        element={
+          <ProtectedRoute>
+            <AppShell>
+              <UploadPage />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/invoices"
+        element={
+          <ProtectedRoute>
+            <AppShell>
+              <InvoicesListPage />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/invoices/:id"
+        element={
+          <ProtectedRoute>
+            <AppShell>
+              <InvoiceDetailPage />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/review"
+        element={
+          <ProtectedRoute allowedRoles={['REVIEWER', 'ADMIN']}>
+            <AppShell>
+              <ReviewQueuePage />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/reports"
+        element={
+          <ProtectedRoute allowedRoles={['REVIEWER', 'ADMIN']}>
+            <AppShell>
+              <ComingSoonPage title="Reports" />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/users"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <AppShell>
+              <ComingSoonPage title="Admin: Users" />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/categories"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <AppShell>
+              <ComingSoonPage title="Admin: Categories" />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/audit-log"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <AppShell>
+              <ComingSoonPage title="Admin: Audit log" />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/403"
+        element={
+          <ProtectedRoute>
+            <AppShell>
+              <ForbiddenPage />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="*"
+        element={
+          <ProtectedRoute>
+            <AppShell>
+              <NotFoundPage />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
+    </Routes>
+  );
+}
+
 export function App() {
   return (
-    <main style={{ padding: 'var(--space-6)' }}>
-      <h1>Invoice and Expense Processing</h1>
-      <p style={{ color: 'var(--color-text-muted)' }}>
-        System workspace initialized.
-      </p>
-    </main>
+    <ToastProvider>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </ToastProvider>
   );
 }
 

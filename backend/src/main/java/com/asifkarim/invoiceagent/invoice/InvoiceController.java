@@ -57,9 +57,10 @@ public class InvoiceController {
         @RequestParam(required = false) String q,
         @RequestParam(required = false) String categoryId,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @RequestParam(defaultValue = "desc") String sort
     ) {
-        return invoiceService.listInvoices(currentUser, page, size, status, q, categoryId, from, to);
+        return invoiceService.listInvoices(currentUser, page, size, status, q, categoryId, from, to, sort);
     }
 
     @GetMapping("/{id}")
@@ -68,6 +69,14 @@ public class InvoiceController {
         @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
         return invoiceService.getInvoiceDetail(id, currentUser);
+    }
+
+    @GetMapping("/{id}/history")
+    public List<InvoiceHistoryItemDto> getInvoiceHistory(
+        @PathVariable String id,
+        @AuthenticationPrincipal AuthenticatedUser currentUser
+    ) {
+        return invoiceService.getInvoiceHistory(id, currentUser);
     }
 
     @GetMapping("/{id}/file")

@@ -4,7 +4,7 @@ Project: Invoice and Expense Processing Agent System
 
 How to use: finish phases in order. A phase is done only when every task is ticked and its exit test passes. Record the result and date in the table. Update this file in the same commit that completes a task.
 
-Current phase: Phase 6
+Current phase: Phase 7
 
 ## Progress summary
 
@@ -16,7 +16,7 @@ Current phase: Phase 6
 | 3 | Authentication and roles | Done | 2026-12-01 | 15/15 backend tests pass against MySQL 8.0 (AUTH-01..10, RBAC-02, RBAC-05..09, SEC-09; invoice/UI RBAC-01,03,04 and AUTH-11 UI pending Phases 4-6) |
 | 4 | Upload, storage, and agent integration | Done | 2026-12-02 | 22/22 backend tests pass against MySQL 8.0 (upload magic-byte/batch/size checks, UUID storage, 404 ownership, file download, MockRestServiceServer + mocked AgentClient failure/recovery) |
 | 5 | Categorization, validation, and workflow | Done | 2026-12-02 | 27/27 backend tests pass (10/10 deterministic rules + 50-invoice seeded-error 0 wrong auto-approvals + MySQL workflow/RBAC integration); 10/10 pytest pass; `gemini-3.5-flash-lite` category accuracy 96.3% (206/214 lines across 40 clean invoices) |
-| 6 | Frontend core | Not started | | |
+| 6 | Frontend core | Done | 2026-12-02 | `tsc -b && vite build` green (0 raw hex colors in components/pages); 6/6 Vitest journeys pass (auth/memory token, RBAC /review, upload validation/results, queue -> detail edit/save/approve, 409 conflict/reject/history, session expiry modal); 27/27 backend tests pass |
 | 7 | Dashboard, reports, export, admin | Not started | | |
 | 8 | Hardening, deployment, and documentation | Not started | | |
 
@@ -70,11 +70,11 @@ Current phase: Phase 6
 - Exit test: all seeded errors are detected; zero wrong auto-approvals on the seeded-error set; category accuracy 80 percent or higher.
 
 ## Phase 6: Frontend core
-- [ ] Design tokens and base components from design.md
-- [ ] Auth screens, protected routes, session-expiry modal
-- [ ] Upload screen with per-file results
-- [ ] Invoices list with filters and pagination
-- [ ] Invoice detail and review (S6) and review queue (S7)
+- [x] Design tokens and base components from design.md
+- [x] Auth screens, protected routes, session-expiry modal
+- [x] Upload screen with per-file results
+- [x] Invoices list with filters and pagination
+- [x] Invoice detail and review (S6) and review queue (S7)
 - Exit test: the uploader and reviewer journeys in app-flow.md work end to end; loading, empty, and error states exist on every screen.
 
 ## Phase 7: Dashboard, reports, export, admin

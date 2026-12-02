@@ -25,6 +25,9 @@ public record InvoiceDetailDto(
     String statusReason,
     List<LineItemDto> lineItems,
     List<ValidationResultDto> validationResults,
-    Integer version
+    Integer version,
+    String uploadedById,
+    String mimeType,
+    String originalFilename
 ) {
 }

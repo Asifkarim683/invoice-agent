@@ -8,5 +8,10 @@ public interface ValidationResultRepository extends JpaRepository<ValidationResu
 
     List<ValidationResult> findAllByInvoiceIdOrderBySeverityAsc(String invoiceId);
 
+    List<ValidationResult> findAllByInvoiceIdInAndSeverityAndPassedFalse(
+        List<String> invoiceIds,
+        ValidationSeverity severity
+    );
+
     void deleteAllByInvoiceId(String invoiceId);
 }

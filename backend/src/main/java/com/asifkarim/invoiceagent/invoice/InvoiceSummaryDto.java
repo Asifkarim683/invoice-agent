@@ -15,6 +15,7 @@ public record InvoiceSummaryDto(
     String categoryName,
     BigDecimal overallConfidence,
     String uploadedByName,
-    Instant createdAt
+    Instant createdAt,
+    long blockingIssuesCount
 ) {
 }
