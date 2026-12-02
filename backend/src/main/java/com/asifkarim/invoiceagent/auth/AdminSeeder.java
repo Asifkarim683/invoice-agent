@@ -10,7 +10,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +18,6 @@ import java.util.Locale;
 import java.util.Map;
 
 @Component
-@ConditionalOnBean(UserRepository.class)
 public class AdminSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminSeeder.class);

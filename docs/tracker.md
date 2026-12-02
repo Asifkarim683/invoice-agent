@@ -4,7 +4,7 @@ Project: Invoice and Expense Processing Agent System
 
 How to use: finish phases in order. A phase is done only when every task is ticked and its exit test passes. Record the result and date in the table. Update this file in the same commit that completes a task.
 
-Current phase: Phase 4
+Current phase: Phase 5
 
 ## Progress summary
 
@@ -14,7 +14,7 @@ Current phase: Phase 4
 | 1 | Extraction agent (standalone) | Done | 2026-12-01 | `gemini-3.5-flash-lite` on 50 invoices: vendor 98.0% (49/50), number 98.0% (49/50), date 98.0% (49/50), total 98.0% (49/50), median 2.73s; 8/8 pytest pass |
 | 2 | Database and migrations | Done | 2026-12-01 | Flyway V1/V2 applied on empty MySQL 8.0, Hibernate validate passed, 8/8 backend tests pass including restricted `audit_log` UPDATE/DELETE denial |
 | 3 | Authentication and roles | Done | 2026-12-01 | 15/15 backend tests pass against MySQL 8.0 (AUTH-01..10, RBAC-02, RBAC-05..09, SEC-09; invoice/UI RBAC-01,03,04 and AUTH-11 UI pending Phases 4-6) |
-| 4 | Upload, storage, and agent integration | Not started | | |
+| 4 | Upload, storage, and agent integration | Done | 2026-12-02 | 22/22 backend tests pass against MySQL 8.0 (upload magic-byte/batch/size checks, UUID storage, 404 ownership, file download, MockRestServiceServer + mocked AgentClient failure/recovery) |
 | 5 | Categorization, validation, and workflow | Not started | | |
 | 6 | Frontend core | Not started | | |
 | 7 | Dashboard, reports, export, admin | Not started | | |
@@ -54,12 +54,12 @@ Current phase: Phase 4
 - Exit test: all AUTH and RBAC cases in testing.md pass. (Verified 2026-12-01: 15/15 backend tests pass covering AUTH-01..10, RBAC-02, RBAC-05..09, SEC-09; invoice ownership/segregation RBAC-03/04 and frontend AUTH-11/RBAC-01 will be verified in Phases 4-6.)
 
 ## Phase 4: Upload, storage, and agent integration
-- [ ] Upload endpoint with size, extension, and magic-byte checks
-- [ ] File storage under UUID names and authorized download endpoint
-- [ ] Agent client (timeouts, retries, internal key)
-- [ ] Async processing job and status polling endpoint
-- [ ] Recovery of stuck PROCESSING invoices at startup
-- Exit test: uploading a valid invoice results in stored extracted data; a spoofed file type is rejected; killing the agent service results in FAILED.
+- [x] Upload endpoint with size, extension, and magic-byte checks
+- [x] File storage under UUID names and authorized download endpoint
+- [x] Agent client (timeouts, retries, internal key)
+- [x] Async processing job and status polling endpoint
+- [x] Recovery of stuck PROCESSING invoices at startup
+- Exit test: uploading a valid invoice results in stored extracted data; a spoofed file type is rejected; killing the agent service results in FAILED. (Verified 2026-12-02: 22/22 backend tests pass covering valid upload + stored extracted data, spoofed magic bytes, batch limits, ownership 404, authorized file download, agent-unreachable FAILED state, and stuck-invoice recovery.)
 
 ## Phase 5: Categorization, validation, and workflow
 - [ ] Categorization agent with corrections as examples

@@ -13,6 +13,8 @@ import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.time.Instant;
 import java.util.stream.Collectors;
@@ -64,6 +66,22 @@ public class GlobalExceptionHandler {
         HttpServletRequest request
     ) {
         return build(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "You do not have access to this resource.", request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiErrorResponse> handleMaxUploadSize(
+        MaxUploadSizeExceededException ex,
+        HttpServletRequest request
+    ) {
+        return build(HttpStatus.BAD_REQUEST, "FILE_TOO_LARGE", "Uploaded file exceeds maximum allowed size.", request);
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiErrorResponse> handleMissingPart(
+        MissingServletRequestPartException ex,
+        HttpServletRequest request
+    ) {
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Missing required upload files.", request);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
