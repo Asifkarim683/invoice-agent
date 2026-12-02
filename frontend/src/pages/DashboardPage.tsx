@@ -1,39 +1,72 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { ApiClientError } from '../api/client';
-import { invoicesApi } from '../api/endpoints';
+import { dashboardApi, invoicesApi } from '../api/endpoints';
 import { StatusBadge } from '../components/Badge';
 import { Button } from '../components/Button';
+import { TextInput } from '../components/Input';
 import { EmptyState, ErrorBanner, Skeleton } from '../components/StateBlocks';
 import { useAuth } from '../hooks/useAuth';
+import { monthDateRange } from '../utils/download';
 import { formatCurrency, formatDate } from '../utils/format';
+
+function currentYearMonth(): string {
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
 
 export function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [month, setMonth] = useState(currentYearMonth);
+
   const isReviewerOrAdmin = user?.role === 'REVIEWER' || user?.role === 'ADMIN';
+
+  const summaryQuery = useQuery({
+    queryKey: ['dashboard-summary', month],
+    queryFn: () => dashboardApi.summary(month),
+  });
 
   const recentQuery = useQuery({
     queryKey: ['dashboard-recent-invoices'],
     queryFn: () => invoicesApi.list({ page: 0, size: 5 }),
   });
 
-  const reviewQuery = useQuery({
-    queryKey: ['dashboard-review-count'],
-    queryFn: () => invoicesApi.list({ page: 0, size: 1, status: 'NEEDS_REVIEW' }),
-    enabled: isReviewerOrAdmin,
-  });
-
-  const err = recentQuery.error as ApiClientError | null;
+  const err = (summaryQuery.error || recentQuery.error) as ApiClientError | null;
+  const summary = summaryQuery.data;
+  const hasAnyInvoices =
+    (recentQuery.data?.totalElements ?? 0) > 0 ||
+    (summary?.invoicesProcessed ?? 0) > 0 ||
+    (summary?.awaitingReview ?? 0) > 0;
 
   return (
     <div className="stack">
       <div className="page-header">
         <div>
           <h1 className="h1">Dashboard</h1>
-          <p className="text-muted">Overview of your recent invoice activity.</p>
+          <p className="text-muted">Monthly spend, review workload, and vendor trends.</p>
         </div>
         <div className="row">
+          <TextInput
+            label="Month"
+            type="month"
+            value={month}
+            onChange={(e) => {
+              if (e.target.value) setMonth(e.target.value);
+            }}
+          />
           <Button variant="primary" onClick={() => navigate('/upload')}>
             Upload invoices
           </Button>
@@ -49,79 +82,228 @@ export function DashboardPage() {
         <ErrorBanner
           message={err.message}
           traceId={err.traceId}
-          onRetry={() => void recentQuery.refetch()}
+          onRetry={() => {
+            void summaryQuery.refetch();
+            void recentQuery.refetch();
+          }}
         />
       ) : null}
 
-      <div className="filter-grid">
-        <div className="card">
-          <div className="text-small text-muted">Total invoices</div>
-          <div className="h1" style={{ marginTop: 'var(--space-2)' }}>
-            {recentQuery.isLoading ? '--' : (recentQuery.data?.totalElements ?? '--')}
-          </div>
+      {summaryQuery.isLoading ? (
+        <div className="stat-grid">
+          <div className="card"><Skeleton height="72px" /></div>
+          <div className="card"><Skeleton height="72px" /></div>
+          <div className="card"><Skeleton height="72px" /></div>
+          <div className="card"><Skeleton height="72px" /></div>
         </div>
-        {isReviewerOrAdmin ? (
-          <div className="card">
-            <div className="text-small text-muted">Awaiting review</div>
-            <div className="h1" style={{ marginTop: 'var(--space-2)' }}>
-              {reviewQuery.isLoading ? '--' : (reviewQuery.data?.totalElements ?? '--')}
+      ) : (
+        <div className="stat-grid">
+          <button
+            type="button"
+            className="card stat-card-btn"
+            onClick={() => {
+              const range = monthDateRange(month);
+              navigate(`/invoices?status=APPROVED&from=${range.from}&to=${range.to}`);
+            }}
+          >
+            <div className="text-small text-muted">Total spend ({month})</div>
+            <div className="stat-value">
+              {err || !summary ? '--' : formatCurrency(summary.totalSpend, 'USD')}
             </div>
-          </div>
-        ) : null}
-      </div>
+          </button>
 
-      <div className="card stack">
-        <div className="page-header">
-          <h2 className="h2">Recent invoices</h2>
-          <Link to="/invoices">View all</Link>
+          <button
+            type="button"
+            className="card stat-card-btn"
+            onClick={() => {
+              const range = monthDateRange(month);
+              navigate(`/invoices?from=${range.from}&to=${range.to}`);
+            }}
+          >
+            <div className="text-small text-muted">Invoices processed</div>
+            <div className="stat-value">
+              {err || !summary ? '--' : summary.invoicesProcessed}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="card stat-card-btn"
+            onClick={() => navigate(isReviewerOrAdmin ? '/review' : '/invoices?status=NEEDS_REVIEW')}
+          >
+            <div className="text-small text-muted">Awaiting review</div>
+            <div className="stat-value">
+              {err || !summary ? '--' : summary.awaitingReview}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="card stat-card-btn"
+            onClick={() => navigate('/invoices?status=AUTO_APPROVED')}
+          >
+            <div className="text-small text-muted">Auto-approved rate</div>
+            <div className="stat-value">
+              {err || !summary ? '--' : `${Math.round(summary.autoApprovedRate * 100)}%`}
+            </div>
+          </button>
         </div>
+      )}
 
-        {recentQuery.isLoading ? (
-          <div className="stack-sm">
-            <Skeleton height="40px" />
-            <Skeleton height="40px" />
-            <Skeleton height="40px" />
-          </div>
-        ) : recentQuery.data && recentQuery.data.content.length === 0 ? (
+      {!summaryQuery.isLoading && !recentQuery.isLoading && !err && !hasAnyInvoices ? (
+        <div className="card">
           <EmptyState
             title="No invoices yet"
             description="Upload your first PDF, PNG, or JPG invoice to start processing."
             actionLabel="Upload invoices"
             onAction={() => navigate('/upload')}
           />
-        ) : recentQuery.data ? (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Vendor</th>
-                  <th>Invoice number</th>
-                  <th>Date</th>
-                  <th className="num">Total</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentQuery.data.content.map((inv) => (
-                  <tr
-                    key={inv.id}
-                    className="clickable"
-                    onClick={() => navigate(`/invoices/${inv.id}`)}
-                  >
-                    <td>{inv.vendorName || '--'}</td>
-                    <td className="mono">{inv.invoiceNumber || '--'}</td>
-                    <td>{formatDate(inv.invoiceDate)}</td>
-                    <td className="num">{formatCurrency(inv.totalAmount, inv.currency)}</td>
-                    <td>
-                      <StatusBadge status={inv.status} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        </div>
+      ) : (
+        <>
+          <div className="chart-grid">
+            <div className="card stack">
+              <h2 className="h2">Spend by category</h2>
+              {summaryQuery.isLoading ? (
+                <Skeleton height="240px" />
+              ) : !summary || summary.spendByCategory.length === 0 ? (
+                <p className="text-muted">No approved spend in {month}.</p>
+              ) : (
+                <div style={{ width: '100%', height: 240 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={summary.spendByCategory}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                      <XAxis dataKey="category" stroke="var(--color-text-muted)" />
+                      <YAxis stroke="var(--color-text-muted)" />
+                      <Tooltip />
+                      <Bar
+                        dataKey="amount"
+                        fill="var(--chart-1)"
+                        onClick={(entry) => {
+                          const catId = (entry as unknown as { categoryId?: string | null })?.categoryId;
+                          if (catId) {
+                            navigate(`/invoices?categoryId=${encodeURIComponent(catId)}`);
+                          } else {
+                            navigate('/invoices');
+                          }
+                        }}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
+            <div className="card stack">
+              <h2 className="h2">Spend by month (last 6 months)</h2>
+              {summaryQuery.isLoading ? (
+                <Skeleton height="240px" />
+              ) : !summary ? (
+                <p className="text-muted">Unavailable.</p>
+              ) : (
+                <div style={{ width: '100%', height: 240 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={summary.spendByMonth}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                      <XAxis dataKey="month" stroke="var(--color-text-muted)" />
+                      <YAxis stroke="var(--color-text-muted)" />
+                      <Tooltip />
+                      <Bar
+                        dataKey="amount"
+                        fill="var(--chart-2)"
+                        onClick={(entry) => {
+                          const m = (entry as unknown as { month?: string })?.month;
+                          if (m) {
+                            const range = monthDateRange(m);
+                            navigate(`/invoices?from=${range.from}&to=${range.to}`);
+                          }
+                        }}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
           </div>
-        ) : null}
-      </div>
+
+          <div className="chart-grid">
+            <div className="card stack">
+              <h2 className="h2">Top vendors ({month})</h2>
+              {summaryQuery.isLoading ? (
+                <Skeleton height="160px" />
+              ) : !summary || summary.topVendors.length === 0 ? (
+                <p className="text-muted">No vendor spend recorded in {month}.</p>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Vendor</th>
+                        <th className="num">Invoices</th>
+                        <th className="num">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.topVendors.map((v) => (
+                        <tr
+                          key={v.vendor}
+                          className="clickable"
+                          onClick={() => navigate(`/invoices?q=${encodeURIComponent(v.vendor)}`)}
+                        >
+                          <td>{v.vendor}</td>
+                          <td className="num">{v.invoiceCount}</td>
+                          <td className="num">{formatCurrency(v.amount, 'USD')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="card stack">
+              <div className="page-header">
+                <h2 className="h2">Recent invoices</h2>
+                <Link to="/invoices">View all</Link>
+              </div>
+              {recentQuery.isLoading ? (
+                <Skeleton height="160px" />
+              ) : recentQuery.data && recentQuery.data.content.length > 0 ? (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Vendor</th>
+                        <th>Date</th>
+                        <th className="num">Total</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recentQuery.data.content.map((inv) => (
+                        <tr
+                          key={inv.id}
+                          className="clickable"
+                          onClick={() => navigate(`/invoices/${inv.id}`)}
+                        >
+                          <td>{inv.vendorName || '--'}</td>
+                          <td>{formatDate(inv.invoiceDate)}</td>
+                          <td className="num">{formatCurrency(inv.totalAmount, inv.currency)}</td>
+                          <td>
+                            <StatusBadge status={inv.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-muted">No recent invoices.</p>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ Project: Invoice and Expense Processing Agent System
 
 How to use: finish phases in order. A phase is done only when every task is ticked and its exit test passes. Record the result and date in the table. Update this file in the same commit that completes a task.
 
-Current phase: Phase 7
+Current phase: Phase 8
 
 ## Progress summary
 
@@ -17,7 +17,7 @@ Current phase: Phase 7
 | 4 | Upload, storage, and agent integration | Done | 2026-12-02 | 22/22 backend tests pass against MySQL 8.0 (upload magic-byte/batch/size checks, UUID storage, 404 ownership, file download, MockRestServiceServer + mocked AgentClient failure/recovery) |
 | 5 | Categorization, validation, and workflow | Done | 2026-12-02 | 27/27 backend tests pass (10/10 deterministic rules + 50-invoice seeded-error 0 wrong auto-approvals + MySQL workflow/RBAC integration); 10/10 pytest pass; `gemini-3.5-flash-lite` category accuracy 96.3% (206/214 lines across 40 clean invoices) |
 | 6 | Frontend core | Done | 2026-12-02 | `tsc -b && vite build` green (0 raw hex colors in components/pages); 6/6 Vitest journeys pass (auth/memory token, RBAC /review, upload validation/results, queue -> detail edit/save/approve, 409 conflict/reject/history, session expiry modal); 27/27 backend tests pass |
-| 7 | Dashboard, reports, export, admin | Not started | | |
+| 7 | Dashboard, reports, export, admin | Done | 2026-12-02 | 28/28 backend tests pass (exact dashboard math, USER vs REVIEWER scope, monthly report persistence + fallback, RFC 4180 CSV with formula-injection protection, category CRUD + audit search); 12/12 pytest pass; 8/8 Vitest pass |
 | 8 | Hardening, deployment, and documentation | Not started | | |
 
 ## Phase 0: Project setup
@@ -78,10 +78,10 @@ Current phase: Phase 7
 - Exit test: the uploader and reviewer journeys in app-flow.md work end to end; loading, empty, and error states exist on every screen.
 
 ## Phase 7: Dashboard, reports, export, admin
-- [ ] Dashboard summary endpoint and screen
-- [ ] Report agent, monthly report endpoint and screen
-- [ ] CSV export
-- [ ] Admin screens: users, categories, audit log
+- [x] Dashboard summary endpoint and screen
+- [x] Report agent, monthly report endpoint and screen
+- [x] CSV export
+- [x] Admin screens: users, categories, audit log
 - Exit test: dashboard totals match a manual calculation on the test set; CSV opens correctly in a spreadsheet.
 
 ## Phase 8: Hardening, deployment, and documentation

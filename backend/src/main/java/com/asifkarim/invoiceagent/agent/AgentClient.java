@@ -113,6 +113,17 @@ public class AgentClient {
             .body(AgentValidateResult.class));
     }
 
+    public AgentReportResult generateReport(AgentReportRequest request) {
+        return executeWithRetry("report", () -> restClient.post()
+            .uri("/v1/report")
+            .header("X-Internal-Key", requireInternalKey())
+            .header(RequestIdFilter.HEADER_NAME, currentTraceId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(AgentReportResult.class));
+    }
+
     private <T> T executeWithRetry(String operation, Supplier<T> call) {
         String traceId = currentTraceId();
         requireInternalKey();

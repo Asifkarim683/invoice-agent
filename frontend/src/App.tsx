@@ -2,7 +2,9 @@ import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { ToastProvider } from './components/StateBlocks';
 import { AuthProvider, ProtectedRoute, PublicOnlyRoute } from './hooks/useAuth';
-import { ComingSoonPage } from './pages/ComingSoonPage';
+import { AdminAuditLogPage } from './pages/AdminAuditLogPage';
+import { AdminCategoriesPage } from './pages/AdminCategoriesPage';
+import { AdminUsersPage } from './pages/AdminUsersPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ForbiddenPage } from './pages/ForbiddenPage';
 import { InvoiceDetailPage } from './pages/InvoiceDetailPage';
@@ -10,6 +12,7 @@ import { InvoicesListPage } from './pages/InvoicesListPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { ReviewQueuePage } from './pages/ReviewQueuePage';
 import { UploadPage } from './pages/UploadPage';
 
@@ -88,7 +91,7 @@ export function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['REVIEWER', 'ADMIN']}>
             <AppShell>
-              <ComingSoonPage title="Reports" />
+              <ReportsPage />
             </AppShell>
           </ProtectedRoute>
         }
@@ -98,7 +101,7 @@ export function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['ADMIN']}>
             <AppShell>
-              <ComingSoonPage title="Admin: Users" />
+              <AdminUsersPage />
             </AppShell>
           </ProtectedRoute>
         }
@@ -108,7 +111,7 @@ export function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['ADMIN']}>
             <AppShell>
-              <ComingSoonPage title="Admin: Categories" />
+              <AdminCategoriesPage />
             </AppShell>
           </ProtectedRoute>
         }
@@ -118,7 +121,7 @@ export function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['ADMIN']}>
             <AppShell>
-              <ComingSoonPage title="Admin: Audit log" />
+              <AdminAuditLogPage />
             </AppShell>
           </ProtectedRoute>
         }

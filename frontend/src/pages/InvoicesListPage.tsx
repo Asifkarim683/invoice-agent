@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../api/client';
-import { categoriesApi, invoicesApi } from '../api/endpoints';
+import { categoriesApi, invoicesApi, reportsApi } from '../api/endpoints';
 import type { InvoiceStatus } from '../api/types';
 import { StatusBadge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { SelectInput, TextInput } from '../components/Input';
-import { EmptyState, ErrorBanner, Skeleton } from '../components/StateBlocks';
+import { EmptyState, ErrorBanner, Skeleton, useToast } from '../components/StateBlocks';
 import { useAuth } from '../hooks/useAuth';
+import { triggerBlobDownload } from '../utils/download';
 import { formatCurrency, formatDate } from '../utils/format';
 
 const ALL_STATUSES: InvoiceStatus[] = [
@@ -34,6 +35,8 @@ export function InvoicesListPage() {
   const to = searchParams.get('to') ?? '';
 
   const [searchDraft, setSearchDraft] = useState(q);
+  const [exporting, setExporting] = useState(false);
+  const { showToast } = useToast();
   const isReviewerOrAdmin = user?.role === 'REVIEWER' || user?.role === 'ADMIN';
 
   const categoriesQuery = useQuery({
@@ -107,8 +110,23 @@ export function InvoicesListPage() {
             <Button
               variant="secondary"
               disabled={!from || !to}
-              tooltip={!from || !to ? 'Select a From and To date range to export CSV (enabled in Phase 7).' : 'CSV export is scheduled for Phase 7.'}
-              onClick={() => navigate('/reports')}
+              loading={exporting}
+              tooltip={!from || !to ? 'Select both From and To dates to export CSV.' : undefined}
+              onClick={async () => {
+                if (!from || !to) return;
+                setExporting(true);
+                try {
+                  const { blob } = await reportsApi.exportCsv(from, to);
+                  triggerBlobDownload(blob, `invoices-${from}-to-${to}.csv`);
+                  showToast('success', 'CSV export downloaded.');
+                } catch (err) {
+                  if (err instanceof ApiClientError) {
+                    showToast('error', err.message);
+                  }
+                } finally {
+                  setExporting(false);
+                }
+              }}
             >
               Export CSV
             </Button>

@@ -396,6 +396,18 @@ describe('Phase 6 Frontend Core', () => {
       if (url.endsWith('/categories')) {
         return jsonResponse([]);
       }
+      if (url.includes('/dashboard/summary')) {
+        return jsonResponse({
+          month: '2026-12',
+          totalSpend: 0,
+          invoicesProcessed: 0,
+          awaitingReview: 0,
+          autoApprovedRate: 0,
+          spendByCategory: [],
+          spendByMonth: [],
+          topVendors: [],
+        });
+      }
       if (url.includes('/invoices?')) {
         return jsonResponse({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
       }

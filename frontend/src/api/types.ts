@@ -131,3 +131,64 @@ export interface CorrectionRequest {
   totalAmount: number | null;
   lineItems: CorrectionLineItemRequest[];
 }
+
+export interface DashboardCategorySpend {
+  categoryId: string | null;
+  category: string;
+  amount: number;
+}
+
+export interface DashboardMonthlySpend {
+  month: string;
+  amount: number;
+}
+
+export interface DashboardVendorSpend {
+  vendor: string;
+  amount: number;
+  invoiceCount: number;
+}
+
+export interface DashboardSummaryDto {
+  month: string;
+  totalSpend: number;
+  invoicesProcessed: number;
+  awaitingReview: number;
+  autoApprovedRate: number;
+  spendByCategory: DashboardCategorySpend[];
+  spendByMonth: DashboardMonthlySpend[];
+  topVendors: DashboardVendorSpend[];
+}
+
+export interface MonthlyReportSummaryJson {
+  period: string;
+  currency: string;
+  totalSpend: number;
+  previousMonthSpend: number;
+  approvedCount: number;
+  autoApprovedCount: number;
+  needsReviewCount: number;
+  rejectedCount: number;
+  byCategory: Array<{ category: string; amount: number; invoiceCount: number }>;
+  topVendors: Array<{ vendor: string; amount: number; invoiceCount: number }>;
+}
+
+export interface MonthlyReportDto {
+  period: string;
+  summary: MonthlyReportSummaryJson;
+  narrative: string | null;
+  createdAt: string;
+}
+
+export type AuditActorType = 'USER' | 'AGENT' | 'SYSTEM';
+
+export interface AuditEntryDto {
+  id: number;
+  actorType: AuditActorType;
+  actorId: string | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}

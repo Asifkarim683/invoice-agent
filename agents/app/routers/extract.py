@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from app.agents.categorizer import categorize_invoice
 from app.agents.extractor import extract_invoice
+from app.agents.reporter import generate_monthly_report
 from app.agents.validator import validate_invoice_semantics
 from app.core.config import Settings, get_settings
 from app.core.document import DocumentReadError, read_document
@@ -15,6 +16,7 @@ from app.core.llm_client import (
 from app.core.security import verify_internal_key
 from app.schemas.categorize import CategorizeRequest, CategorizeResponse
 from app.schemas.extract import ExtractResponse
+from app.schemas.report import ReportRequest, ReportResponse
 from app.schemas.validate import ValidateRequest, ValidateResponse
 
 router = APIRouter(
@@ -94,5 +96,17 @@ def validate_endpoint(
     """Run LLM semantic consistency check on extracted invoice fields."""
     try:
         return validate_invoice_semantics(request=request, llm_client=llm_client)
+    except (LlmBusyError, LlmUnavailableError, LlmOutputError) as exc:
+        raise _map_llm_error(exc) from exc
+
+
+@router.post("/report", response_model=ReportResponse)
+def report_endpoint(
+    request: ReportRequest,
+    llm_client: GeminiClient = Depends(get_llm_client),
+) -> ReportResponse:
+    """Generate an executive summary narrative from aggregated monthly figures."""
+    try:
+        return generate_monthly_report(request=request, llm_client=llm_client)
     except (LlmBusyError, LlmUnavailableError, LlmOutputError) as exc:
         raise _map_llm_error(exc) from exc
