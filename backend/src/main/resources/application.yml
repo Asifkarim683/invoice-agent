@@ -34,3 +34,17 @@ management:
   endpoint:
     health:
       show-details: never
+
+app:
+  env: ${APP_ENV:development}
+  cors:
+    allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:5173}
+  security:
+    jwt-secret: ${JWT_SECRET:}
+    access-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
+    refresh-ttl-days: ${JWT_REFRESH_TTL_DAYS:7}
+    cookie-secure: ${COOKIE_SECURE:false}
+    max-failed-attempts: ${LOGIN_MAX_FAILED_ATTEMPTS:5}
+    lock-minutes: ${LOGIN_LOCK_MINUTES:15}
+    seed-admin-email: ${SEED_ADMIN_EMAIL:}
+    seed-admin-password: ${SEED_ADMIN_PASSWORD:}

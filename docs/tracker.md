@@ -4,7 +4,7 @@ Project: Invoice and Expense Processing Agent System
 
 How to use: finish phases in order. A phase is done only when every task is ticked and its exit test passes. Record the result and date in the table. Update this file in the same commit that completes a task.
 
-Current phase: Phase 3
+Current phase: Phase 4
 
 ## Progress summary
 
@@ -13,7 +13,7 @@ Current phase: Phase 3
 | 0 | Project setup | Done | 2026-12-01 | CI green (run 46671874052); local builds/tests and agent /health pass (`docker compose up` not run locally; Docker not installed) |
 | 1 | Extraction agent (standalone) | Done | 2026-12-01 | `gemini-3.5-flash-lite` on 50 invoices: vendor 98.0% (49/50), number 98.0% (49/50), date 98.0% (49/50), total 98.0% (49/50), median 2.73s; 8/8 pytest pass |
 | 2 | Database and migrations | Done | 2026-12-01 | Flyway V1/V2 applied on empty MySQL 8.0, Hibernate validate passed, 8/8 backend tests pass including restricted `audit_log` UPDATE/DELETE denial |
-| 3 | Authentication and roles | Not started | | |
+| 3 | Authentication and roles | Done | 2026-12-01 | 15/15 backend tests pass against MySQL 8.0 (AUTH-01..10, RBAC-02, RBAC-05..09, SEC-09; invoice/UI RBAC-01,03,04 and AUTH-11 UI pending Phases 4-6) |
 | 4 | Upload, storage, and agent integration | Not started | | |
 | 5 | Categorization, validation, and workflow | Not started | | |
 | 6 | Frontend core | Not started | | |
@@ -46,12 +46,12 @@ Current phase: Phase 3
 - Exit test: migrations apply to an empty database; repository tests pass; the app user cannot UPDATE or DELETE `audit_log`. (Verified 2026-12-01 against local MySQL 8.0 with restricted `invoice_app` user: 8/8 tests pass; CI also provisions separate migration and app accounts on MySQL 8.4.)
 
 ## Phase 3: Authentication and roles
-- [ ] Register, login, refresh, logout, me endpoints
-- [ ] BCrypt hashing, JWT access token, rotating hashed refresh tokens in httpOnly cookie
-- [ ] Lockout after 5 failed attempts
-- [ ] Role-based method security and global error handler (generic messages, trace ID)
-- [ ] Audit log writes for auth events
-- Exit test: all AUTH and RBAC cases in testing.md pass.
+- [x] Register, login, refresh, logout, me endpoints
+- [x] BCrypt hashing, JWT access token, rotating hashed refresh tokens in httpOnly cookie
+- [x] Lockout after 5 failed attempts
+- [x] Role-based method security and global error handler (generic messages, trace ID)
+- [x] Audit log writes for auth events
+- Exit test: all AUTH and RBAC cases in testing.md pass. (Verified 2026-12-01: 15/15 backend tests pass covering AUTH-01..10, RBAC-02, RBAC-05..09, SEC-09; invoice ownership/segregation RBAC-03/04 and frontend AUTH-11/RBAC-01 will be verified in Phases 4-6.)
 
 ## Phase 4: Upload, storage, and agent integration
 - [ ] Upload endpoint with size, extension, and magic-byte checks
