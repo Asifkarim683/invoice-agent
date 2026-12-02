@@ -298,6 +298,15 @@
   line-height: 20px;
 }
 
+.select-compact {
+  width: auto;
+  min-width: 118px;
+}
+
+.cell-email {
+  overflow-wrap: anywhere;
+}
+
 .input-warning {
   border-color: var(--color-accent);
   background-color: var(--color-warning-bg);

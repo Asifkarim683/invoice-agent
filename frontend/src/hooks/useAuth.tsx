@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   useCallback,
@@ -32,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [initializing, setInitializing] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     registerAuthHandlers({
@@ -79,16 +81,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAccessToken(null);
       setSessionExpired(false);
       setUser(null);
+      queryClient.clear();
       navigate('/login', { replace: true });
     }
-  }, [navigate]);
+  }, [navigate, queryClient]);
 
   const dismissSessionExpired = useCallback(() => {
     setSessionExpired(false);
     setAccessToken(null);
     setUser(null);
+    queryClient.clear();
     navigate('/login', { replace: true });
-  }, [navigate]);
+  }, [navigate, queryClient]);
 
   return (
     <AuthContext.Provider

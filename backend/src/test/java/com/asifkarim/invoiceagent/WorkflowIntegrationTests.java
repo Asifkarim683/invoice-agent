@@ -208,13 +208,46 @@ class WorkflowIntegrationTests {
                 "categoryId", software.getId()
             ))
         ));
+        JsonNode patched1 = objectMapper.readTree(
+            mockMvc.perform(patch("/api/v1/invoices/" + inv1Id + "/data")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + reviewerToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(patchBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAmount").value(110.0))
+                .andExpect(jsonPath("$.categoryName").value(software.getName()))
+                .andExpect(jsonPath("$.version").value(currentVersion + 1))
+                .andReturn().getResponse().getContentAsString()
+        );
+
+        // Consecutive edit using returned version must succeed without requiring a page reload
+        int nextVersion = patched1.get("version").asInt();
+        String secondPatchBody = objectMapper.writeValueAsString(Map.of(
+            "version", nextVersion,
+            "vendorName", "Northwind Cloud Systems Inc.",
+            "invoiceNumber", inv1Number,
+            "invoiceDate", "2026-04-05",
+            "dueDate", "2026-05-05",
+            "currency", "USD",
+            "subtotal", 100.00,
+            "taxAmount", 10.00,
+            "totalAmount", 110.00,
+            "lineItems", List.of(Map.of(
+                "lineNo", 1,
+                "description", "Cloud Hosting",
+                "quantity", 1.0,
+                "unitPrice", 100.00,
+                "lineTotal", 100.00,
+                "categoryId", software.getId()
+            ))
+        ));
         mockMvc.perform(patch("/api/v1/invoices/" + inv1Id + "/data")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + reviewerToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(patchBody))
+                .content(secondPatchBody))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.totalAmount").value(110.0))
-            .andExpect(jsonPath("$.categoryName").value(software.getName()));
+            .andExpect(jsonPath("$.vendorName").value("Northwind Cloud Systems Inc."))
+            .andExpect(jsonPath("$.version").value(currentVersion + 2));
 
         List<Correction> savedCorrections = correctionRepository.findAllByInvoiceIdOrderByCreatedAtDesc(inv1Id);
         assertThat(savedCorrections).anyMatch(c -> "total_amount".equals(c.getFieldName()));

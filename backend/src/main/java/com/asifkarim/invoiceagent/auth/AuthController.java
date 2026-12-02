@@ -19,13 +19,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Arrays;
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
     private final AuthService authService;
     private final UserService userService;
-    private final String allowedOrigin;
+    private final List<String> allowedOrigins;
 
     public AuthController(
         AuthService authService,
@@ -34,7 +37,11 @@ public class AuthController {
     ) {
         this.authService = authService;
         this.userService = userService;
-        this.allowedOrigin = allowedOrigin;
+        this.allowedOrigins = Arrays.stream(allowedOrigin.split(","))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .map(s -> s.replaceAll("/+$", ""))
+            .toList();
     }
 
     @PostMapping("/register")
@@ -83,6 +90,7 @@ public class AuthController {
         HttpServletRequest servletRequest,
         HttpServletResponse servletResponse
     ) {
+        verifyAllowedOrigin(servletRequest);
         String rawRefreshToken = readRefreshCookie(servletRequest);
         String userId = currentUser != null ? currentUser.id() : null;
         var clearedCookie = authService.logout(rawRefreshToken, userId, AuditService.extractIp(servletRequest));
@@ -98,14 +106,19 @@ public class AuthController {
     private void verifyAllowedOrigin(HttpServletRequest request) {
         String origin = request.getHeader(HttpHeaders.ORIGIN);
         if (origin != null) {
-            if (!allowedOrigin.equals(origin)) {
+            String normalized = origin.replaceAll("/+$", "");
+            if (!allowedOrigins.contains(normalized)) {
                 throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Invalid request origin.");
             }
             return;
         }
         String referer = request.getHeader(HttpHeaders.REFERER);
-        if (referer != null && !referer.equals(allowedOrigin) && !referer.startsWith(allowedOrigin + "/")) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Invalid request origin.");
+        if (referer != null) {
+            boolean matched = allowedOrigins.stream()
+                .anyMatch(allowed -> referer.equals(allowed) || referer.startsWith(allowed + "/"));
+            if (!matched) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Invalid request origin.");
+            }
         }
     }
 

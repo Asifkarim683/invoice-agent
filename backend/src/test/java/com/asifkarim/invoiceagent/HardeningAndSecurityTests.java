@@ -95,6 +95,19 @@ class HardeningAndSecurityTests {
                 .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"))
                 .andExpect(jsonPath("$.traceId").isNotEmpty());
 
+            // Type mismatch & missing param & 405 return structured 4xx instead of 500
+            mockMvc.perform(get("/api/v1/invoices")
+                    .param("status", "NOT_A_VALID_STATUS")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.traceId").isNotEmpty());
+
+            mockMvc.perform(get("/api/v1/reports/export")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
             // SEC-09: Disallowed CORS origin rejected
             mockMvc.perform(options("/api/v1/invoices")
                     .header(HttpHeaders.ORIGIN, "https://untrusted.example.com")

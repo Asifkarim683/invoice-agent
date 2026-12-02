@@ -196,4 +196,12 @@ public class Invoice {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    /** Advances {@code updatedAt} monotonically so Hibernate flushes and returns the incremented {@code @Version}. */
+    public void touchUpdatedAt() {
+        Instant now = Instant.now();
+        this.updatedAt = (this.updatedAt != null && !now.isAfter(this.updatedAt))
+            ? this.updatedAt.plusMillis(1)
+            : now;
+    }
 }

@@ -99,11 +99,11 @@ export function AdminUsersPage() {
                   return (
                     <tr key={row.id}>
                       <td>{row.fullName}</td>
-                      <td>{row.email}</td>
+                      <td className="cell-email">{row.email}</td>
                       <td>
                         <select
                           aria-label={`Role for ${row.email}`}
-                          className="select"
+                          className="select select-compact"
                           disabled={isSelf}
                           title={selfTooltip}
                           value={row.role}

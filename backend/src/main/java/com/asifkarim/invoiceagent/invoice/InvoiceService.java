@@ -15,8 +15,6 @@ import com.asifkarim.invoiceagent.config.AppStorageProperties;
 import com.asifkarim.invoiceagent.user.User;
 import com.asifkarim.invoiceagent.user.UserRepository;
 import com.asifkarim.invoiceagent.user.UserRole;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -61,7 +59,6 @@ public class InvoiceService {
     private final AuditLogRepository auditLogRepository;
     private final AgentRunRepository agentRunRepository;
     private final AppStorageProperties storageProperties;
-    private final EntityManager entityManager;
 
     public InvoiceService(
         InvoiceRepository invoiceRepository,
@@ -77,8 +74,7 @@ public class InvoiceService {
         AuditService auditService,
         AuditLogRepository auditLogRepository,
         AgentRunRepository agentRunRepository,
-        AppStorageProperties storageProperties,
-        EntityManager entityManager
+        AppStorageProperties storageProperties
     ) {
         this.invoiceRepository = invoiceRepository;
         this.invoiceDataRepository = invoiceDataRepository;
@@ -94,7 +90,6 @@ public class InvoiceService {
         this.auditLogRepository = auditLogRepository;
         this.agentRunRepository = agentRunRepository;
         this.storageProperties = storageProperties;
-        this.entityManager = entityManager;
     }
 
     public record LoadedInvoiceFile(Resource resource, String mimeType, String originalFilename) {
@@ -532,7 +527,7 @@ public class InvoiceService {
             invoice.setStatus(InvoiceStatus.NEEDS_REVIEW);
             invoice.setStatusReason(null);
         }
-        entityManager.lock(invoice, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+        invoice.touchUpdatedAt();
         invoiceRepository.saveAndFlush(invoice);
 
         auditService.record(

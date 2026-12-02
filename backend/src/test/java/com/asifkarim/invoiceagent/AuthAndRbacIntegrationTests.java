@@ -208,8 +208,17 @@ class AuthAndRbacIntegrationTests {
                 .cookie(cookie2))
             .andExpect(status().isUnauthorized());
 
-        // Refreshing with refreshedAccessToken after logout still works only if access token wasn't used on refresh,
-        // while refresh cookie is gone; cleanup user
+        // Logout even without Bearer access token (expired access token case) still revokes and clears cookie
+        MvcResult login3 = performLogin(email, password);
+        Cookie cookie3 = login3.getResponse().getCookie("refresh_token");
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(cookie3))
+            .andExpect(status().isNoContent())
+            .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Max-Age=0")));
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                .cookie(cookie3))
+            .andExpect(status().isUnauthorized());
+
         assertThat(refreshedAccessToken).isNotBlank();
         userRepository.delete(savedUser);
     }

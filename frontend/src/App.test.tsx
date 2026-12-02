@@ -546,4 +546,43 @@ describe('Phase 6 Frontend Core', () => {
     fireEvent.click(dialog.querySelector('button.btn-danger') as HTMLButtonElement);
     await screen.findByText('REJECTED');
   });
+
+  it('shows popup error toasts and inline errors on wrong credentials and 423 lockout', async () => {
+    let attempts = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/auth/refresh')) {
+        return jsonResponse({ code: 'UNAUTHORIZED', message: 'No session' }, 401);
+      }
+      if (url.endsWith('/auth/login') && init?.method === 'POST') {
+        attempts += 1;
+        if (attempts >= 2) {
+          return jsonResponse(
+            { code: 'ACCOUNT_LOCKED', message: 'Too many attempts. Try again in 15 minutes.' },
+            423
+          );
+        }
+        return jsonResponse(
+          { code: 'AUTH_FAILED', message: 'Email or password is incorrect.' },
+          401
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderApp('/login');
+
+    await screen.findByRole('heading', { name: 'Log in' });
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'user@example.com' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'WrongPass#1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+
+    const badCreds = await screen.findAllByText('Email or password is incorrect.');
+    expect(badCreds.length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    const lockedMsgs = await screen.findAllByText('Too many attempts. Try again in 15 minutes.');
+    expect(lockedMsgs.length).toBeGreaterThanOrEqual(2);
+  });
 });

@@ -113,17 +113,21 @@ public class AuthService {
         }
 
         Instant now = Instant.now();
-        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) {
-            auditService.record(
-                AuditActorType.USER,
-                user.getId(),
-                "LOGIN_BLOCKED_LOCKED",
-                "user",
-                user.getId(),
-                null,
-                ipAddress
-            );
-            throw accountLocked();
+        if (user.getLockedUntil() != null) {
+            if (user.getLockedUntil().isAfter(now)) {
+                auditService.record(
+                    AuditActorType.USER,
+                    user.getId(),
+                    "LOGIN_BLOCKED_LOCKED",
+                    "user",
+                    user.getId(),
+                    null,
+                    ipAddress
+                );
+                throw accountLocked();
+            }
+            user.setFailedLoginCount(0);
+            user.setLockedUntil(null);
         }
 
         if (!user.isActive()) {
@@ -270,10 +274,11 @@ public class AuthService {
     }
 
     public ResponseCookie clearRefreshCookie() {
+        boolean secure = securityProperties.cookieSecure();
         return ResponseCookie.from(REFRESH_COOKIE_NAME, "")
             .httpOnly(true)
-            .secure(securityProperties.cookieSecure())
-            .sameSite("Strict")
+            .secure(secure)
+            .sameSite(secure ? "None" : "Strict")
             .path(REFRESH_COOKIE_PATH)
             .maxAge(0)
             .build();
@@ -290,10 +295,11 @@ public class AuthService {
         entity.setExpiresAt(now.plus(refreshDays, ChronoUnit.DAYS));
         refreshTokenRepository.save(entity);
 
+        boolean secure = securityProperties.cookieSecure();
         ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE_NAME, rawRefreshToken)
             .httpOnly(true)
-            .secure(securityProperties.cookieSecure())
-            .sameSite("Strict")
+            .secure(secure)
+            .sameSite(secure ? "None" : "Strict")
             .path(REFRESH_COOKIE_PATH)
             .maxAge(Duration.ofDays(refreshDays))
             .build();

@@ -4,13 +4,14 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../api/client';
 import { Button } from '../components/Button';
 import { TextInput } from '../components/Input';
-import { ErrorBanner } from '../components/StateBlocks';
+import { ErrorBanner, useToast } from '../components/StateBlocks';
 import { useAuth } from '../hooks/useAuth';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginPage() {
   const { login } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
@@ -70,13 +71,20 @@ export function LoginPage() {
         if (err.isNetworkError || err.status >= 500) {
           setNetworkError(err.message);
           setTraceId(err.traceId);
+          showToast('error', err.message);
         } else if (err.status === 423 || err.code === 'ACCOUNT_LOCKED') {
-          setFormError('Too many attempts. Try again in 15 minutes.');
+          const msg = 'Too many attempts. Try again in 15 minutes.';
+          setFormError(msg);
+          showToast('error', msg);
         } else {
-          setFormError('Email or password is incorrect.');
+          const msg = 'Email or password is incorrect.';
+          setFormError(msg);
+          showToast('error', msg);
         }
       } else {
-        setNetworkError('Unable to sign in right now. Please try again.');
+        const msg = 'Unable to sign in right now. Please try again.';
+        setNetworkError(msg);
+        showToast('error', msg);
       }
     } finally {
       setSubmitting(false);
