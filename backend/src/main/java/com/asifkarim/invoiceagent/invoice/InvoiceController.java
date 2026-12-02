@@ -3,6 +3,7 @@ package com.asifkarim.invoiceagent.invoice;
 import com.asifkarim.invoiceagent.audit.AuditService;
 import com.asifkarim.invoiceagent.auth.AuthenticatedUser;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
@@ -14,8 +15,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -83,6 +86,49 @@ public class InvoiceController {
             .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
             .header("X-Content-Type-Options", "nosniff")
             .body(loaded.resource());
+    }
+
+    @PatchMapping("/{id}/data")
+    @PreAuthorize("hasAnyRole('REVIEWER', 'ADMIN')")
+    public InvoiceDetailDto updateInvoiceData(
+        @PathVariable String id,
+        @Valid @RequestBody CorrectionRequest request,
+        @AuthenticationPrincipal AuthenticatedUser currentUser,
+        HttpServletRequest servletRequest
+    ) {
+        return invoiceService.updateInvoiceData(id, request, currentUser, AuditService.extractIp(servletRequest));
+    }
+
+    @PostMapping("/{id}/approve")
+    @PreAuthorize("hasAnyRole('REVIEWER', 'ADMIN')")
+    public InvoiceDetailDto approveInvoice(
+        @PathVariable String id,
+        @AuthenticationPrincipal AuthenticatedUser currentUser,
+        HttpServletRequest servletRequest
+    ) {
+        return invoiceService.approveInvoice(id, currentUser, AuditService.extractIp(servletRequest));
+    }
+
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasAnyRole('REVIEWER', 'ADMIN')")
+    public InvoiceDetailDto rejectInvoice(
+        @PathVariable String id,
+        @Valid @RequestBody RejectRequest request,
+        @AuthenticationPrincipal AuthenticatedUser currentUser,
+        HttpServletRequest servletRequest
+    ) {
+        return invoiceService.rejectInvoice(id, request, currentUser, AuditService.extractIp(servletRequest));
+    }
+
+    @PostMapping("/{id}/reprocess")
+    @PreAuthorize("hasAnyRole('REVIEWER', 'ADMIN')")
+    public ResponseEntity<Void> reprocessInvoice(
+        @PathVariable String id,
+        @AuthenticationPrincipal AuthenticatedUser currentUser,
+        HttpServletRequest servletRequest
+    ) {
+        invoiceService.reprocessInvoice(id, currentUser, AuditService.extractIp(servletRequest));
+        return ResponseEntity.accepted().build();
     }
 
     @DeleteMapping("/{id}")

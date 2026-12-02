@@ -4,7 +4,7 @@ Project: Invoice and Expense Processing Agent System
 
 How to use: finish phases in order. A phase is done only when every task is ticked and its exit test passes. Record the result and date in the table. Update this file in the same commit that completes a task.
 
-Current phase: Phase 5
+Current phase: Phase 6
 
 ## Progress summary
 
@@ -15,7 +15,7 @@ Current phase: Phase 5
 | 2 | Database and migrations | Done | 2026-12-01 | Flyway V1/V2 applied on empty MySQL 8.0, Hibernate validate passed, 8/8 backend tests pass including restricted `audit_log` UPDATE/DELETE denial |
 | 3 | Authentication and roles | Done | 2026-12-01 | 15/15 backend tests pass against MySQL 8.0 (AUTH-01..10, RBAC-02, RBAC-05..09, SEC-09; invoice/UI RBAC-01,03,04 and AUTH-11 UI pending Phases 4-6) |
 | 4 | Upload, storage, and agent integration | Done | 2026-12-02 | 22/22 backend tests pass against MySQL 8.0 (upload magic-byte/batch/size checks, UUID storage, 404 ownership, file download, MockRestServiceServer + mocked AgentClient failure/recovery) |
-| 5 | Categorization, validation, and workflow | Not started | | |
+| 5 | Categorization, validation, and workflow | Done | 2026-12-02 | 27/27 backend tests pass (10/10 deterministic rules + 50-invoice seeded-error 0 wrong auto-approvals + MySQL workflow/RBAC integration); 10/10 pytest pass; `gemini-3.5-flash-lite` category accuracy 96.3% (206/214 lines across 40 clean invoices) |
 | 6 | Frontend core | Not started | | |
 | 7 | Dashboard, reports, export, admin | Not started | | |
 | 8 | Hardening, deployment, and documentation | Not started | | |
@@ -62,11 +62,11 @@ Current phase: Phase 5
 - Exit test: uploading a valid invoice results in stored extracted data; a spoofed file type is rejected; killing the agent service results in FAILED. (Verified 2026-12-02: 22/22 backend tests pass covering valid upload + stored extracted data, spoofed magic bytes, batch limits, ownership 404, authorized file download, agent-unreachable FAILED state, and stuck-invoice recovery.)
 
 ## Phase 5: Categorization, validation, and workflow
-- [ ] Categorization agent with corrections as examples
-- [ ] Deterministic validation rules from TRD section 7
-- [ ] LLM consistency check
-- [ ] Status decision logic and configuration (threshold, auto-approve switch)
-- [ ] Review actions: edit, approve, reject, reprocess, with segregation-of-duties rule
+- [x] Categorization agent with corrections as examples
+- [x] Deterministic validation rules from TRD section 7
+- [x] LLM consistency check
+- [x] Status decision logic and configuration (threshold, auto-approve switch)
+- [x] Review actions: edit, approve, reject, reprocess, with segregation-of-duties rule
 - Exit test: all seeded errors are detected; zero wrong auto-approvals on the seeded-error set; category accuracy 80 percent or higher.
 
 ## Phase 6: Frontend core

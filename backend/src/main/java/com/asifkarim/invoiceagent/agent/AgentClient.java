@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.LongConsumer;
+import java.util.function.Supplier;
 
 @Service
 public class AgentClient {
@@ -71,19 +72,54 @@ public class AgentClient {
     }
 
     public AgentExtractResult extract(Path filePath, String originalFilename, String mimeType) {
-        String internalKey = agentProperties.internalKey();
-        if (internalKey == null || internalKey.isBlank()) {
-            throw new AgentClientException("AGENT_MISCONFIGURED", "Agent internal key is not configured.", false);
-        }
+        return executeWithRetry("extraction", () -> {
+            HttpHeaders partHeaders = new HttpHeaders();
+            partHeaders.setContentType(MediaType.parseMediaType(mimeType));
+            partHeaders.setContentDispositionFormData("file", originalFilename);
 
-        String traceId = MDC.get(RequestIdFilter.TRACE_ID_KEY);
-        if (traceId == null || traceId.isBlank()) {
-            traceId = UUID.randomUUID().toString();
-        }
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+            body.add("file", new HttpEntity<>(new PathResource(filePath), partHeaders));
+
+            return restClient.post()
+                .uri("/v1/extract")
+                .header("X-Internal-Key", requireInternalKey())
+                .header(RequestIdFilter.HEADER_NAME, currentTraceId())
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(body)
+                .retrieve()
+                .body(AgentExtractResult.class);
+        });
+    }
+
+    public AgentCategorizeResult categorize(AgentCategorizeRequest request) {
+        return executeWithRetry("categorization", () -> restClient.post()
+            .uri("/v1/categorize")
+            .header("X-Internal-Key", requireInternalKey())
+            .header(RequestIdFilter.HEADER_NAME, currentTraceId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(AgentCategorizeResult.class));
+    }
+
+    public AgentValidateResult validate(AgentValidateRequest request) {
+        return executeWithRetry("validation", () -> restClient.post()
+            .uri("/v1/validate")
+            .header("X-Internal-Key", requireInternalKey())
+            .header(RequestIdFilter.HEADER_NAME, currentTraceId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(AgentValidateResult.class));
+    }
+
+    private <T> T executeWithRetry(String operation, Supplier<T> call) {
+        String traceId = currentTraceId();
+        requireInternalKey();
 
         for (int attempt = 0; attempt <= MAX_RETRIES; attempt++) {
             try {
-                AgentExtractResult result = sendExtractRequest(filePath, originalFilename, mimeType, internalKey, traceId);
+                T result = invokeMapped(call);
                 validateResult(result);
                 return result;
             } catch (AgentClientException ex) {
@@ -91,37 +127,17 @@ public class AgentClient {
                     throw ex;
                 }
                 long backoffMs = 1000L * (1L << attempt);
-                log.warn("Retrying agent extraction attempt={} errorCode={} traceId={}",
-                    attempt + 1, ex.getErrorCode(), traceId);
+                log.warn("Retrying agent {} attempt={} errorCode={} traceId={}",
+                    operation, attempt + 1, ex.getErrorCode(), traceId);
                 sleeper.accept(backoffMs);
             }
         }
-        throw new AgentClientException("AGENT_UNAVAILABLE", "Agent extraction failed.", false);
+        throw new AgentClientException("AGENT_UNAVAILABLE", "Agent request failed.", false);
     }
 
-    private AgentExtractResult sendExtractRequest(
-        Path filePath,
-        String originalFilename,
-        String mimeType,
-        String internalKey,
-        String traceId
-    ) {
-        HttpHeaders partHeaders = new HttpHeaders();
-        partHeaders.setContentType(MediaType.parseMediaType(mimeType));
-        partHeaders.setContentDispositionFormData("file", originalFilename);
-
-        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-        body.add("file", new HttpEntity<>(new PathResource(filePath), partHeaders));
-
+    private <T> T invokeMapped(Supplier<T> call) {
         try {
-            return restClient.post()
-                .uri("/v1/extract")
-                .header("X-Internal-Key", internalKey)
-                .header(RequestIdFilter.HEADER_NAME, traceId)
-                .contentType(MediaType.MULTIPART_FORM_DATA)
-                .body(body)
-                .retrieve()
-                .body(AgentExtractResult.class);
+            return call.get();
         } catch (HttpClientErrorException ex) {
             int code = ex.getStatusCode().value();
             if (code == 429) {
@@ -141,11 +157,24 @@ public class AgentClient {
         }
     }
 
-    private void validateResult(AgentExtractResult result) {
+    private String requireInternalKey() {
+        String internalKey = agentProperties.internalKey();
+        if (internalKey == null || internalKey.isBlank()) {
+            throw new AgentClientException("AGENT_MISCONFIGURED", "Agent internal key is not configured.", false);
+        }
+        return internalKey;
+    }
+
+    private static String currentTraceId() {
+        String traceId = MDC.get(RequestIdFilter.TRACE_ID_KEY);
+        return (traceId == null || traceId.isBlank()) ? UUID.randomUUID().toString() : traceId;
+    }
+
+    private <T> void validateResult(T result) {
         if (result == null) {
             throw new AgentClientException("AGENT_EMPTY_RESPONSE", "Empty response from agent.", false);
         }
-        Set<ConstraintViolation<AgentExtractResult>> violations = validator.validate(result);
+        Set<ConstraintViolation<T>> violations = validator.validate(result);
         if (!violations.isEmpty()) {
             throw new AgentClientException("AGENT_SCHEMA_INVALID", "Agent output failed schema validation.", false);
         }

@@ -1,11 +1,13 @@
 package com.asifkarim.invoiceagent;
 
+import com.asifkarim.invoiceagent.agent.AgentCategorizeResult;
 import com.asifkarim.invoiceagent.agent.AgentClient;
 import com.asifkarim.invoiceagent.agent.AgentClientException;
 import com.asifkarim.invoiceagent.agent.AgentExtractResult;
 import com.asifkarim.invoiceagent.agent.AgentRun;
 import com.asifkarim.invoiceagent.agent.AgentRunRepository;
 import com.asifkarim.invoiceagent.agent.AgentRunStatus;
+import com.asifkarim.invoiceagent.agent.AgentValidateResult;
 import com.asifkarim.invoiceagent.auth.JwtService;
 import com.asifkarim.invoiceagent.invoice.Invoice;
 import com.asifkarim.invoiceagent.invoice.InvoiceRecoveryRunner;
@@ -150,6 +152,11 @@ class InvoiceUploadAndProcessingIntegrationTests {
             "gemini-3.5-flash-lite"
         );
         when(agentClient.extract(any(), anyString(), anyString())).thenReturn(mockExtracted);
+        when(agentClient.categorize(any())).thenReturn(new AgentCategorizeResult(
+            List.of(new AgentCategorizeResult.CategorizedItem(1, "Software and Subscriptions", new BigDecimal("0.94"))),
+            "gemini-3.5-flash-lite"
+        ));
+        when(agentClient.validate(any())).thenReturn(new AgentValidateResult(List.of(), "gemini-3.5-flash-lite"));
 
         byte[] pdfBytes = "%PDF-1.7\nNorthwind Invoice INV-2026-4001".getBytes();
         MockMultipartFile validPdf = new MockMultipartFile("files", "../../path/inv.pdf", "application/pdf", pdfBytes);
@@ -170,7 +177,7 @@ class InvoiceUploadAndProcessingIntegrationTests {
 
         String invoiceId = results.get(0).get("invoiceId").asText();
         InvoiceStatus finalStatus = awaitProcessingFinish(invoiceId);
-        assertThat(finalStatus).isEqualTo(InvoiceStatus.NEEDS_REVIEW);
+        assertThat(finalStatus).isEqualTo(InvoiceStatus.AUTO_APPROVED);
 
         // Owner sees detail with extracted fields
         mockMvc.perform(get("/api/v1/invoices/" + invoiceId)

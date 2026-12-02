@@ -51,6 +51,9 @@ app:
     base-url: ${AGENT_BASE_URL:http://localhost:8001}
     internal-key: ${AGENT_INTERNAL_KEY:}
     timeout-seconds: ${AGENT_TIMEOUT_SECONDS:60}
+  workflow:
+    auto-approve-enabled: ${AUTO_APPROVE_ENABLED:true}
+    confidence-threshold: ${CONFIDENCE_THRESHOLD:0.90}
   security:
     jwt-secret: ${JWT_SECRET:}
     access-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
