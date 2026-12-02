@@ -742,6 +742,11 @@
 }
 
 @media (max-width: 768px) {
+  .app-shell,
+  .main-column {
+    overflow-x: hidden;
+  }
+
   .sidebar {
     position: fixed;
     top: 0;
@@ -780,7 +785,16 @@
     grid-template-columns: 1fr;
   }
 
-  .btn {
+  .btn,
+  .nav-link,
+  .tab-btn,
+  .input,
+  .select {
     min-height: 44px;
+  }
+
+  form .btn,
+  .auth-card .btn {
+    width: 100%;
   }
 }

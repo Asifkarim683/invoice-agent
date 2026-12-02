@@ -6,6 +6,17 @@ Stack: Spring Boot (API and orchestration), React (UI), Python FastAPI (AI agent
 
 Data notice: invoice content is sent to the Gemini API for processing. On the free tier, Google may use submitted content to improve its products. Use synthetic or public sample invoices only.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Browser / React UI] -->|HTTPS + JWT + httpOnly Cookie| B[Spring Boot API]
+    B -->|JDBC / Flyway| M[(MySQL 8.4)]
+    B -->|Local / Volume| S[UUID File Storage]
+    B -->|Private HTTP + X-Internal-Key| A[FastAPI Agent Service]
+    A -->|Structured JSON| G[Gemini API]
+```
+
 ## Documentation
 
 | File | Purpose |
@@ -129,22 +140,30 @@ Also back up the uploads volume (for example, a nightly archive of `UPLOAD_DIR`)
 
 ## Results
 
-Fill in after Phase 8.
+Measured on the 50-invoice synthetic dataset (`agents/tests/fixtures/invoices/`) and Phase 1-8 automated verification suites (`gemini-3.5-flash-lite` for live Gemini runs):
 
 | Metric | Target | Measured |
 |---|---|---|
-| Field accuracy (vendor, number, date, total) | 90% | |
-| Category accuracy | 80% | |
-| Seeded errors detected | 100% | |
-| Wrong auto-approvals | 0 | |
-| Median processing time | under 30 s | |
+| Field accuracy (vendor, number, date, total) | 90% | 98.0% (49/50 on each key field) |
+| Category accuracy | 80% | 96.3% (206/214 lines across 40 clean invoices) |
+| Seeded errors detected | 100% | 100% (10/10 seeded-error cases caught in `ValidationAndWorkflowUnitTests`) |
+| Wrong auto-approvals | 0 | 0 (0/10 seeded errors auto-approved) |
+| Median processing time | under 30 s | 2.73 s (extraction step) |
+
+## Demo data
+
+To seed synthetic demo invoices into a running environment:
+
+```
+python scripts/seed_demo.py --api-url http://localhost:8080/api/v1 --email <user-email> --password <password> --count 5
+```
 
 ## Release checklist
 
-- [ ] All automated tests pass
-- [ ] All cases in docs/testing.md are Pass
-- [ ] Secrets scan clean; `.env` not committed
-- [ ] Production environment variables reviewed
-- [ ] Backup and restore verified
-- [ ] Metrics recorded above
-- [ ] Demo data and demo video ready
+- [x] All automated tests pass (Backend: Maven + MySQL, Agents: pytest, Frontend: Vite build + Vitest)
+- [ ] All cases in docs/testing.md are Pass (automated/security/backup-dump cases passed; live browser/mobile/Lighthouse and production deploy checks pending)
+- [x] Secrets scan clean; `.env` not committed
+- [ ] Production environment variables reviewed (set in Vercel and Railway on deploy)
+- [ ] Backup and restore verified (`mysqldump --single-transaction --no-tablespaces` verified on all 12 tables; scratch-DB restore to be tested during deployment setup)
+- [x] Metrics recorded above
+- [ ] Demo data and demo video ready (`scripts/seed_demo.py` ready; demo video pending live recording)

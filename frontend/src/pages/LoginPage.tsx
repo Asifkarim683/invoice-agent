@@ -60,7 +60,10 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await login(email.trim(), password);
-      const target = from && from.startsWith('/') && !from.startsWith('//') ? from : '/';
+      const target =
+        from && from.startsWith('/') && !from.startsWith('//') && !/[\s\\]/.test(from)
+          ? from
+          : '/';
       navigate(target, { replace: true });
     } catch (err) {
       if (err instanceof ApiClientError) {

@@ -18,7 +18,7 @@ Current phase: Phase 8
 | 5 | Categorization, validation, and workflow | Done | 2026-12-02 | 27/27 backend tests pass (10/10 deterministic rules + 50-invoice seeded-error 0 wrong auto-approvals + MySQL workflow/RBAC integration); 10/10 pytest pass; `gemini-3.5-flash-lite` category accuracy 96.3% (206/214 lines across 40 clean invoices) |
 | 6 | Frontend core | Done | 2026-12-02 | `tsc -b && vite build` green (0 raw hex colors in components/pages); 6/6 Vitest journeys pass (auth/memory token, RBAC /review, upload validation/results, queue -> detail edit/save/approve, 409 conflict/reject/history, session expiry modal); 27/27 backend tests pass |
 | 7 | Dashboard, reports, export, admin | Done | 2026-12-02 | 28/28 backend tests pass (exact dashboard math, USER vs REVIEWER scope, monthly report persistence + fallback, RFC 4180 CSV with formula-injection protection, category CRUD + audit search); 12/12 pytest pass; 8/8 Vitest pass |
-| 8 | Hardening, deployment, and documentation | Not started | | |
+| 8 | Hardening, deployment, and documentation | In progress | | 29/29 backend tests (incl. HardeningAndSecurityTests), 12/12 pytest, 8/8 Vitest pass; secrets scan & mysqldump clean; deploy, browser/a11y manual pass, scratch-DB restore, and demo video pending |
 
 ## Phase 0: Project setup
 - [x] Create the monorepo with the layout from TRD section 11
@@ -85,12 +85,12 @@ Current phase: Phase 8
 - Exit test: dashboard totals match a manual calculation on the test set; CSV opens correctly in a spreadsheet.
 
 ## Phase 8: Hardening, deployment, and documentation
-- [ ] Complete every case in testing.md and record results
-- [ ] Security review against TRD section 8 (secrets scan, dependency scan, headers)
-- [ ] Mobile responsiveness pass
+- [ ] Complete every case in testing.md and record results (automated/security cases Pass; live browser/mobile/Lighthouse checks pending)
+- [x] Security review against TRD section 8 (secrets scan, dependency scan, headers)
+- [ ] Mobile responsiveness pass (CSS breakpoints, overflow guard, and 44px touch targets implemented; visual browser check pending)
 - [ ] Deploy to Vercel and Railway; set production environment variables
-- [ ] Verify backup and restore procedure
-- [ ] Record metrics in README; architecture diagram; demo video; seeded demo data
+- [ ] Verify backup and restore procedure (`mysqldump` verified locally on all 12 tables; scratch-DB restore pending admin MySQL user test)
+- [ ] Record metrics in README; architecture diagram; demo video; seeded demo data (metrics, Mermaid diagram, and `scripts/seed_demo.py` complete; demo video pending)
 - Exit test: release checklist in README is fully ticked.
 
 ## Decisions log
