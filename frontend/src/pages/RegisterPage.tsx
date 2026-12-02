@@ -4,7 +4,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../api/client';
 import { authApi } from '../api/endpoints';
 import { Button } from '../components/Button';
-import { TextInput } from '../components/Input';
+import { CheckCircleIcon, InvoicesIcon } from '../components/Icons';
+import { PasswordInput, TextInput } from '../components/Input';
 import { ErrorBanner, useToast } from '../components/StateBlocks';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -118,9 +119,22 @@ export function RegisterPage() {
     void submitRegister();
   };
 
+  const meetsLength = password.length >= 10 && password.length <= 128;
+  const meetsMatch = Boolean(confirmPassword) && password === confirmPassword;
+
   return (
     <main className="auth-page">
       <div className="card card-lg auth-card">
+        <div className="auth-brand-row">
+          <span className="brand-mark" aria-hidden="true">
+            <InvoicesIcon size={18} />
+          </span>
+          <div>
+            <div className="brand-title">Invoice Agent</div>
+            <div className="auth-brand-sub">Automated invoice &amp; expense workspace</div>
+          </div>
+        </div>
+
         <div className="stack-sm">
           <h1 className="h1">Create account</h1>
           <p className="text-muted">Register to upload and track invoices.</p>
@@ -160,30 +174,39 @@ export function RegisterPage() {
             error={emailError}
           />
 
-          <TextInput
+          <PasswordInput
             ref={passwordRef}
             label="Password"
             requiredLabel
-            type="password"
             autoComplete="new-password"
-            helperText="Use at least 10 characters, including uppercase, lowercase, and a number."
+            helperText="Use 10 to 128 characters."
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             onBlur={() => setPasswordError(validatePassword(password))}
             error={passwordError}
           />
 
-          <TextInput
+          <PasswordInput
             ref={confirmRef}
             label="Confirm password"
             requiredLabel
-            type="password"
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             onBlur={() => setConfirmError(validateConfirm(confirmPassword, password))}
             error={confirmError}
           />
+
+          <ul className="req-list" aria-label="Account rules">
+            <li className="req-item" data-met={meetsLength ? 'true' : 'false'}>
+              <CheckCircleIcon size={14} />
+              <span>At least 10 characters</span>
+            </li>
+            <li className="req-item" data-met={meetsMatch ? 'true' : 'false'}>
+              <CheckCircleIcon size={14} />
+              <span>Passwords match</span>
+            </li>
+          </ul>
 
           <Button type="submit" variant="primary" loading={submitting}>
             Create account

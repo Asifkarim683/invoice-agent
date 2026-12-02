@@ -14,10 +14,20 @@ import { ApiClientError } from '../api/client';
 import { dashboardApi, invoicesApi } from '../api/endpoints';
 import { StatusBadge } from '../components/Badge';
 import { Button } from '../components/Button';
+import {
+  CheckCircleIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  DollarIcon,
+  InvoicesIcon,
+  ReviewIcon,
+  UploadCloudIcon,
+} from '../components/Icons';
 import { TextInput } from '../components/Input';
 import { EmptyState, ErrorBanner, Skeleton } from '../components/StateBlocks';
 import { useAuth } from '../hooks/useAuth';
-import { monthDateRange } from '../utils/download';
+import { monthDateRange, shiftYearMonth } from '../utils/download';
 import { formatCurrency, formatDate } from '../utils/format';
 
 function currentYearMonth(): string {
@@ -50,6 +60,16 @@ export function DashboardPage() {
     (recentQuery.data?.totalElements ?? 0) > 0 ||
     (summary?.invoicesProcessed ?? 0) > 0 ||
     (summary?.awaitingReview ?? 0) > 0;
+  const latestInvoiceMonth = (() => {
+    const items = recentQuery.data?.content ?? [];
+    for (const item of items) {
+      const dateStr = item.invoiceDate || item.createdAt;
+      if (dateStr && /^\d{4}-\d{2}/.test(dateStr)) {
+        return dateStr.slice(0, 7);
+      }
+    }
+    return null;
+  })();
 
   return (
     <div className="stack">
@@ -59,20 +79,40 @@ export function DashboardPage() {
           <p className="text-muted">Monthly spend, review workload, and vendor trends.</p>
         </div>
         <div className="row">
-          <TextInput
-            label="Month"
-            type="month"
-            value={month}
-            onChange={(e) => {
-              if (e.target.value) setMonth(e.target.value);
-            }}
-          />
+          <div className="month-stepper">
+            <Button
+              variant="secondary"
+              aria-label="Previous month"
+              title="Previous month"
+              onClick={() => setMonth((prev) => shiftYearMonth(prev, -1))}
+            >
+              <ChevronLeftIcon size={16} />
+            </Button>
+            <TextInput
+              label="Month"
+              type="month"
+              value={month}
+              onChange={(e) => {
+                if (e.target.value) setMonth(e.target.value);
+              }}
+            />
+            <Button
+              variant="secondary"
+              aria-label="Next month"
+              title="Next month"
+              onClick={() => setMonth((prev) => shiftYearMonth(prev, 1))}
+            >
+              <ChevronRightIcon size={16} />
+            </Button>
+          </div>
           <Button variant="primary" onClick={() => navigate('/upload')}>
-            Upload invoices
+            <UploadCloudIcon size={16} />
+            <span>Upload invoices</span>
           </Button>
           {isReviewerOrAdmin ? (
             <Button variant="secondary" onClick={() => navigate('/review')}>
-              Open review queue
+              <ReviewIcon size={16} />
+              <span>Open review queue</span>
             </Button>
           ) : null}
         </div>
@@ -89,6 +129,24 @@ export function DashboardPage() {
         />
       ) : null}
 
+      {!summaryQuery.isLoading &&
+      !recentQuery.isLoading &&
+      !err &&
+      summary &&
+      summary.invoicesProcessed === 0 &&
+      latestInvoiceMonth &&
+      latestInvoiceMonth !== month ? (
+        <div className="banner banner-info" role="status">
+          <span>
+            No processed invoices are dated in {month}. Your latest invoice is from{' '}
+            {latestInvoiceMonth}.
+          </span>
+          <Button variant="secondary" onClick={() => setMonth(latestInvoiceMonth)}>
+            Jump to {latestInvoiceMonth}
+          </Button>
+        </div>
+      ) : null}
+
       {summaryQuery.isLoading ? (
         <div className="stat-grid">
           <div className="card"><Skeleton height="72px" /></div>
@@ -100,52 +158,84 @@ export function DashboardPage() {
         <div className="stat-grid">
           <button
             type="button"
-            className="card stat-card-btn"
+            className="card stat-card stat-card-btn"
             onClick={() => {
               const range = monthDateRange(month);
               navigate(`/invoices?from=${range.from}&to=${range.to}`);
             }}
           >
-            <div className="text-small text-muted">Total spend ({month})</div>
+            <div className="stat-card-head">
+              <div className="text-small text-muted">Total spend ({month})</div>
+              <span className="stat-icon-chip" aria-hidden="true">
+                <DollarIcon size={16} />
+              </span>
+            </div>
             <div className="stat-value">
               {err || !summary ? '--' : formatCurrency(summary.totalSpend, 'USD')}
             </div>
+            <div className="stat-sub">Approved spend in selected period</div>
           </button>
 
           <button
             type="button"
-            className="card stat-card-btn"
+            className="card stat-card stat-card-btn"
             onClick={() => {
               const range = monthDateRange(month);
               navigate(`/invoices?from=${range.from}&to=${range.to}`);
             }}
           >
-            <div className="text-small text-muted">Invoices processed</div>
+            <div className="stat-card-head">
+              <div className="text-small text-muted">Invoices processed</div>
+              <span className="stat-icon-chip" aria-hidden="true">
+                <InvoicesIcon size={16} />
+              </span>
+            </div>
             <div className="stat-value">
               {err || !summary ? '--' : summary.invoicesProcessed}
             </div>
+            <div className="stat-sub">Click to view invoices</div>
           </button>
 
           <button
             type="button"
-            className="card stat-card-btn"
+            className="card stat-card stat-card-btn"
             onClick={() => navigate(isReviewerOrAdmin ? '/review' : '/invoices?status=NEEDS_REVIEW')}
           >
-            <div className="text-small text-muted">Awaiting review</div>
+            <div className="stat-card-head">
+              <div className="text-small text-muted">Awaiting review</div>
+              <span
+                className={`stat-icon-chip ${(summary?.awaitingReview ?? 0) > 0 ? 'warning' : ''}`}
+                aria-hidden="true"
+              >
+                <ClockIcon size={16} />
+              </span>
+            </div>
             <div className="stat-value">
               {err || !summary ? '--' : summary.awaitingReview}
             </div>
+            <div className="stat-sub">
+              {isReviewerOrAdmin ? 'Open review queue' : 'Pending manual review'}
+            </div>
           </button>
 
           <button
             type="button"
-            className="card stat-card-btn"
-            onClick={() => navigate('/invoices?status=AUTO_APPROVED')}
+            className="card stat-card stat-card-btn"
+            onClick={() => {
+              const range = monthDateRange(month);
+              navigate(`/invoices?status=AUTO_APPROVED&from=${range.from}&to=${range.to}`);
+            }}
           >
-            <div className="text-small text-muted">Auto-approved rate</div>
+            <div className="stat-card-head">
+              <div className="text-small text-muted">Auto-approved rate</div>
+              <span className="stat-icon-chip" aria-hidden="true">
+                <CheckCircleIcon size={16} />
+              </span>
+            </div>
             <div className="stat-value">
               {err || !summary ? '--' : `${Math.round(summary.autoApprovedRate * 100)}%`}
             </div>
+            <div className="stat-sub">Passed all checks in {month}</div>
           </button>
         </div>
       )}

@@ -17,7 +17,9 @@ Define as CSS variables in `src/styles/tokens.css`. Use variables only; no raw h
 | --color-accent | #F59E0B | Highlights, low-confidence field border |
 | --color-bg | #F8FAFC | App background |
 | --color-surface | #FFFFFF | Cards, tables, modals |
+| --color-surface-subtle | #F8FAFC | Inset summary tiles and sub-headers |
 | --color-border | #E2E8F0 | Dividers, input borders |
+| --color-border-strong | #CBD5E1 | Interactive hover and focus borders |
 | --color-text | #0F172A | Primary text |
 | --color-text-muted | #64748B | Secondary text, helper text |
 | --color-success-text | #166534 | Success text |
@@ -55,9 +57,9 @@ Chart palette (in order): #0F766E, #2563EB, #F59E0B, #7C3AED, #DB2777, #64748B.
 
 - Spacing scale (4px base): 4, 8, 12, 16, 24, 32, 48. Use only these values.
 - Page padding: 24px desktop, 16px mobile. Card padding: 16px (24px for large cards).
-- Border radius: 8px for inputs, buttons, and cards; 12px for modals; 999px for badges.
-- Borders: 1px solid --color-border.
-- Shadows: cards none (border only); dropdowns and modals `0 8px 24px rgba(15, 23, 42, 0.12)`.
+- Border radius: 8px for inputs and buttons; 10px for cards; 12px for modals; 999px for badges.
+- Borders: 1px solid --color-border (`--color-border-strong` on interactive hover).
+- Shadows: cards `0 1px 2px rgba(15, 23, 42, 0.04)` (`0 4px 12px rgba(15, 23, 42, 0.06)` hover); dropdowns and modals `0 8px 24px rgba(15, 23, 42, 0.12)`.
 - Sidebar width 240px; top bar height 56px; content max width 1280px.
 - Breakpoints: 768px (tablet), 1024px (desktop).
 

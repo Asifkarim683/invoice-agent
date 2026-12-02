@@ -10,6 +10,7 @@ import type {
 } from '../api/types';
 import { ConfidenceIndicator, SeverityBadge, StatusBadge } from '../components/Badge';
 import { Button } from '../components/Button';
+import { AlertCircleIcon, DownloadIcon, ExternalLinkIcon } from '../components/Icons';
 import { TextInput } from '../components/Input';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorBanner, Skeleton, useToast } from '../components/StateBlocks';
@@ -437,9 +438,17 @@ export function InvoiceDetailPage() {
     return typeof val === 'number' && val < CONFIDENCE_THRESHOLD;
   };
   const sortedValidations = sortValidationResults(detail.validationResults);
+  const failingValidations = sortedValidations.filter((r) => !r.passed);
   const categoryNameById = new Map(
     (categoriesQuery.data ?? []).map((cat) => [cat.id, cat.name])
   );
+
+  const handleDiscard = () => {
+    if (!baselineJson) return;
+    setDraft(JSON.parse(baselineJson) as DraftForm);
+    setActionError(null);
+    setConflictBanner(null);
+  };
 
   return (
     <div className="stack">
@@ -469,10 +478,10 @@ export function InvoiceDetailPage() {
 
         {isReviewerOrAdmin ? (
           <div className="row">
-            {canEdit ? (
+            {canEdit && !isDirty ? (
               <Button
                 variant="primary"
-                disabled={!isDirty}
+                disabled
                 loading={saving}
                 onClick={() => void handleSave()}
               >
@@ -575,16 +584,66 @@ export function InvoiceDetailPage() {
         <ErrorBanner message={actionError} />
       ) : null}
 
+      {(detail.status === 'NEEDS_REVIEW' || detail.status === 'FAILED') &&
+      failingValidations.length > 0 ? (
+        <div
+          className={`validation-callout ${hasBlockingFailure ? 'blocking' : ''}`}
+          role="region"
+          aria-label="Validation summary"
+        >
+          <div className="stack-sm">
+            <div className="row">
+              <AlertCircleIcon size={18} />
+              <strong>
+                {failingValidations.length} validation{' '}
+                {failingValidations.length === 1 ? 'finding' : 'findings'}
+              </strong>
+            </div>
+            <ul className="validation-callout-list">
+              {failingValidations.slice(0, 3).map((rule, idx) => (
+                <li key={`${rule.ruleCode}-${idx}`}>{rule.message}</li>
+              ))}
+            </ul>
+          </div>
+          <Button variant="secondary" onClick={() => setActiveTab('validation')}>
+            View all validation details
+          </Button>
+        </div>
+      ) : null}
+
       <div className="detail-grid">
         <section className="card stack" aria-label="Invoice file preview">
           <div className="page-header">
             <h2 className="h2">File preview</h2>
-            <Button
-              variant="ghost"
-              onClick={() => setPreviewOpen((prev) => !prev)}
-            >
-              {previewOpen ? 'Hide preview' : 'Show preview'}
-            </Button>
+            <div className="preview-toolbar">
+              {previewUrl ? (
+                <>
+                  <a
+                    className="btn btn-secondary"
+                    href={previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLinkIcon size={15} />
+                    <span>Open</span>
+                  </a>
+                  <a
+                    className="btn btn-secondary"
+                    href={previewUrl}
+                    download={detail.originalFilename}
+                  >
+                    <DownloadIcon size={15} />
+                    <span>Download</span>
+                  </a>
+                </>
+              ) : null}
+              <Button
+                variant="ghost"
+                onClick={() => setPreviewOpen((prev) => !prev)}
+              >
+                {previewOpen ? 'Hide preview' : 'Show preview'}
+              </Button>
+            </div>
           </div>
           {previewOpen ? (
             previewFailed ? (
@@ -963,6 +1022,23 @@ export function InvoiceDetailPage() {
                   </table>
                 </div>
               )}
+            </div>
+          ) : null}
+
+          {canEdit && isDirty ? (
+            <div className="sticky-save-bar" role="region" aria-label="Pending edits">
+              <span className="sticky-save-label">
+                <AlertCircleIcon size={16} />
+                <span>Unsaved changes</span>
+              </span>
+              <div className="row">
+                <Button variant="secondary" disabled={saving} onClick={handleDiscard}>
+                  Discard changes
+                </Button>
+                <Button variant="primary" loading={saving} onClick={() => void handleSave()}>
+                  Save changes
+                </Button>
+              </div>
             </div>
           ) : null}
         </section>

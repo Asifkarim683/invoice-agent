@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../api/client';
 import { categoriesApi, invoicesApi, reportsApi } from '../api/endpoints';
 import type { InvoiceStatus } from '../api/types';
 import { StatusBadge } from '../components/Badge';
 import { Button } from '../components/Button';
+import { DownloadIcon, SearchIcon, UploadCloudIcon, XIcon } from '../components/Icons';
 import { SelectInput, TextInput } from '../components/Input';
 import { EmptyState, ErrorBanner, Skeleton, useToast } from '../components/StateBlocks';
 import { useAuth } from '../hooks/useAuth';
-import { triggerBlobDownload } from '../utils/download';
+import { datePresetRange, triggerBlobDownload } from '../utils/download';
 import { formatCurrency, formatDate } from '../utils/format';
 
 const ALL_STATUSES: InvoiceStatus[] = [
@@ -20,6 +21,15 @@ const ALL_STATUSES: InvoiceStatus[] = [
   'APPROVED',
   'REJECTED',
   'FAILED',
+];
+
+const QUICK_STATUS_CHIPS: Array<{ value: InvoiceStatus | ''; label: string }> = [
+  { value: '', label: 'All' },
+  { value: 'NEEDS_REVIEW', label: 'Needs review' },
+  { value: 'AUTO_APPROVED', label: 'Auto-approved' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'FAILED', label: 'Failed' },
 ];
 
 export function InvoicesListPage() {
@@ -33,6 +43,7 @@ export function InvoicesListPage() {
   const categoryId = searchParams.get('categoryId') ?? '';
   const from = searchParams.get('from') ?? '';
   const to = searchParams.get('to') ?? '';
+  const searchInputId = useId();
 
   const [searchDraft, setSearchDraft] = useState(q);
   const [exporting, setExporting] = useState(false);
@@ -94,7 +105,8 @@ export function InvoicesListPage() {
     setSearchParams(new URLSearchParams());
   };
 
-  const hasFilters = Boolean(status || q || categoryId || from || to);
+  const activeFilterCount = [status, q, categoryId, from || to ? 'date' : ''].filter(Boolean).length;
+  const hasFilters = activeFilterCount > 0;
   const err = listQuery.error as ApiClientError | null;
   const pageData = listQuery.data;
 
@@ -132,16 +144,35 @@ export function InvoicesListPage() {
                 }
               }}
             >
-              Export CSV
+              <DownloadIcon size={16} />
+              <span>Export CSV</span>
             </Button>
           ) : null}
           <Button variant="primary" onClick={() => navigate('/upload')}>
-            Upload invoices
+            <UploadCloudIcon size={16} />
+            <span>Upload invoices</span>
           </Button>
         </div>
       </div>
 
-      <div className="card">
+      <div className="card stack">
+        <div className="filter-chips" role="group" aria-label="Quick status filters">
+          {QUICK_STATUS_CHIPS.map((chip) => {
+            const active = status === chip.value;
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                aria-pressed={active}
+                className={`filter-chip ${active ? 'active' : ''}`}
+                onClick={() => updateFilter({ status: chip.value || null })}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+
         <form
           className="filter-grid"
           onSubmit={(e) => {
@@ -149,12 +180,37 @@ export function InvoicesListPage() {
             updateFilter({ q: searchDraft });
           }}
         >
-          <TextInput
-            label="Search"
-            placeholder="Vendor or invoice number"
-            value={searchDraft}
-            onChange={(e) => setSearchDraft(e.target.value)}
-          />
+          <div className="field">
+            <label className="field-label" htmlFor={searchInputId}>
+              Search
+            </label>
+            <div className="search-input-wrap">
+              <span className="search-leading-icon" aria-hidden="true">
+                <SearchIcon size={15} />
+              </span>
+              <input
+                id={searchInputId}
+                className="input"
+                placeholder="Vendor or invoice number"
+                value={searchDraft}
+                onChange={(e) => setSearchDraft(e.target.value)}
+              />
+              {searchDraft ? (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  aria-label="Clear search"
+                  title="Clear search"
+                  onClick={() => {
+                    setSearchDraft('');
+                    if (q) updateFilter({ q: null });
+                  }}
+                >
+                  <XIcon size={14} />
+                </button>
+              ) : null}
+            </div>
+          </div>
 
           <SelectInput
             label="Status"
@@ -197,16 +253,39 @@ export function InvoicesListPage() {
           />
 
           <div className="row">
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" className="btn-inline">
               Apply
             </Button>
             {hasFilters ? (
-              <Button variant="secondary" onClick={clearFilters}>
+              <Button variant="secondary" className="btn-inline" onClick={clearFilters}>
                 Clear filters
               </Button>
             ) : null}
           </div>
         </form>
+
+        <div className="preset-row">
+          <div className="row">
+            <span className="text-small text-muted">Date presets:</span>
+            <Button
+              variant="ghost"
+              onClick={() => updateFilter(datePresetRange('this-month'))}
+            >
+              This month
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => updateFilter(datePresetRange('last-30-days'))}
+            >
+              Last 30 days
+            </Button>
+          </div>
+          {hasFilters ? (
+            <span className="text-small text-muted">
+              {activeFilterCount} filter{activeFilterCount === 1 ? '' : 's'} active
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {err ? (

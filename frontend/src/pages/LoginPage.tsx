@@ -3,7 +3,8 @@ import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../api/client';
 import { Button } from '../components/Button';
-import { TextInput } from '../components/Input';
+import { InvoicesIcon } from '../components/Icons';
+import { PasswordInput, TextInput } from '../components/Input';
 import { ErrorBanner, useToast } from '../components/StateBlocks';
 import { useAuth } from '../hooks/useAuth';
 
@@ -99,6 +100,16 @@ export function LoginPage() {
   return (
     <main className="auth-page">
       <div className="card card-lg auth-card">
+        <div className="auth-brand-row">
+          <span className="brand-mark" aria-hidden="true">
+            <InvoicesIcon size={18} />
+          </span>
+          <div>
+            <div className="brand-title">Invoice Agent</div>
+            <div className="auth-brand-sub">Automated invoice &amp; expense workspace</div>
+          </div>
+        </div>
+
         <div className="stack-sm">
           <h1 className="h1">Log in</h1>
           <p className="text-muted">Sign in to manage and review invoices.</p>
@@ -127,11 +138,10 @@ export function LoginPage() {
             error={emailError}
           />
 
-          <TextInput
+          <PasswordInput
             ref={passwordRef}
             label="Password"
             requiredLabel
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

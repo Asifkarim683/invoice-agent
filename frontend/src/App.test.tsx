@@ -93,6 +93,8 @@ describe('Phase 6 Frontend Core', () => {
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
     expect(screen.queryByRole('link', { name: /Review queue/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('user-avatar')).toHaveTextContent('SU');
+    expect(screen.getByTestId('user-role-pill')).toHaveTextContent('USER');
   });
 
   it('validates invalid upload files and displays per-file upload results', async () => {
@@ -584,5 +586,214 @@ describe('Phase 6 Frontend Core', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
     const lockedMsgs = await screen.findAllByText('Too many attempts. Try again in 15 minutes.');
     expect(lockedMsgs.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('toggles password visibility on login and updates live registration password checklist', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('/auth/refresh')) {
+        return jsonResponse({ code: 'UNAUTHORIZED', message: 'No session' }, 401);
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderApp('/login');
+    const pwInput = (await screen.findByLabelText(/Password/i)) as HTMLInputElement;
+    expect(pwInput.type).toBe('password');
+
+    const toggleBtn = screen.getByRole('button', { name: 'Reveal entered text' });
+    fireEvent.click(toggleBtn);
+    expect(pwInput.type).toBe('text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide entered text' }));
+    expect(pwInput.type).toBe('password');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Register' }));
+    await screen.findByRole('heading', { name: 'Create account' });
+
+    const lenReq = screen.getByText('At least 10 characters').closest('li');
+    const matchReq = screen.getByText('Passwords match').closest('li');
+    expect(lenReq).toHaveAttribute('data-met', 'false');
+    expect(matchReq).toHaveAttribute('data-met', 'false');
+
+    fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'SecurePass#2026' } });
+    fireEvent.change(screen.getByLabelText(/Confirm password/i), {
+      target: { value: 'SecurePass#2026' },
+    });
+
+    expect(lenReq).toHaveAttribute('data-met', 'true');
+    expect(matchReq).toHaveAttribute('data-met', 'true');
+  });
+
+  it('supports Invoices status filter chips, date presets, and Review Queue Ready/blocking pills', async () => {
+    const reviewer = {
+      id: 'rev-1',
+      fullName: 'Rita Reviewer',
+      email: 'rita@example.com',
+      role: 'REVIEWER',
+      isActive: true,
+      createdAt: '2026-12-01T10:00:00Z',
+    };
+    const requestedUrls: string[] = [];
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.endsWith('/auth/refresh')) {
+        return jsonResponse({ accessToken: 'tok-rev', expiresInSeconds: 900, user: reviewer });
+      }
+      if (url.endsWith('/categories')) {
+        return jsonResponse([]);
+      }
+      if (url.includes('/invoices?') && url.includes('status=NEEDS_REVIEW') && url.includes('sort=asc')) {
+        return jsonResponse({
+          content: [
+            {
+              id: 'inv-ready',
+              originalFilename: 'ready.pdf',
+              status: 'NEEDS_REVIEW',
+              statusReason: null,
+              vendorName: 'Ready Vendor',
+              invoiceNumber: 'R-1',
+              invoiceDate: '2026-12-01',
+              totalAmount: 50,
+              currency: 'USD',
+              overallConfidence: 0.96,
+              categoryName: 'Software',
+              uploadedByName: 'Alex',
+              blockingIssuesCount: 0,
+              createdAt: '2026-12-01T10:00:00Z',
+            },
+            {
+              id: 'inv-blocked',
+              originalFilename: 'blocked.pdf',
+              status: 'NEEDS_REVIEW',
+              statusReason: null,
+              vendorName: 'Blocked Vendor',
+              invoiceNumber: 'B-1',
+              invoiceDate: '2026-12-01',
+              totalAmount: 90,
+              currency: 'USD',
+              overallConfidence: 0.81,
+              categoryName: 'Software',
+              uploadedByName: 'Alex',
+              blockingIssuesCount: 2,
+              createdAt: '2026-12-01T10:00:00Z',
+            },
+          ],
+          page: 0,
+          size: 50,
+          totalElements: 2,
+          totalPages: 1,
+        });
+      }
+      if (url.includes('/invoices?')) {
+        return jsonResponse({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderApp('/invoices');
+    await screen.findByRole('heading', { name: 'Invoices' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Needs review' }));
+    await waitFor(() => {
+      expect(requestedUrls.some((u) => u.includes('status=NEEDS_REVIEW'))).toBe(true);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Last 30 days' }));
+    await waitFor(() => {
+      expect(requestedUrls.some((u) => u.includes('from=') && u.includes('to='))).toBe(true);
+    });
+
+    fireEvent.click(screen.getByRole('link', { name: /Review queue/i }));
+    await screen.findByText('Ready');
+    expect(screen.getByText('2 blocking')).toBeInTheDocument();
+  });
+
+  it('shows inline validation jump and single sticky Save/Discard bar on InvoiceDetailPage', async () => {
+    const reviewer = {
+      id: 'rev-1',
+      fullName: 'Rita Reviewer',
+      email: 'rita@example.com',
+      role: 'REVIEWER',
+      isActive: true,
+      createdAt: '2026-12-01T10:00:00Z',
+    };
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/auth/refresh')) {
+        return jsonResponse({ accessToken: 'tok-rev', expiresInSeconds: 900, user: reviewer });
+      }
+      if (url.endsWith('/categories')) {
+        return jsonResponse([]);
+      }
+      if (url.includes('/invoices?')) {
+        return jsonResponse({ content: [], page: 0, size: 1, totalElements: 0, totalPages: 0 });
+      }
+      if (url.endsWith('/invoices/inv-det/file')) {
+        return new Response(new Blob(['%PDF-1.7'], { type: 'application/pdf' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        });
+      }
+      if (url.endsWith('/invoices/inv-det')) {
+        return jsonResponse({
+          id: 'inv-det',
+          uploadedById: 'user-other',
+          uploadedByName: 'Sam Uploader',
+          originalFilename: 'inv.pdf',
+          mimeType: 'application/pdf',
+          fileSizeBytes: 100,
+          status: 'NEEDS_REVIEW',
+          statusReason: null,
+          overallConfidence: 0.85,
+          reviewedByName: null,
+          reviewedAt: null,
+          version: 1,
+          createdAt: '2026-12-01T10:00:00Z',
+          vendorName: 'Vendor One',
+          invoiceNumber: 'INV-1',
+          invoiceDate: '2026-12-01',
+          dueDate: '2026-12-31',
+          currency: 'USD',
+          subtotal: 100,
+          taxAmount: 0,
+          totalAmount: 120,
+          categoryId: null,
+          categoryName: null,
+          fieldConfidence: {},
+          lineItems: [],
+          validationResults: [
+            {
+              ruleCode: 'TOTAL_MISMATCH',
+              severity: 'BLOCKING',
+              passed: false,
+              message: 'Total differs from subtotal plus tax.',
+            },
+          ],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderApp('/invoices/inv-det');
+    await screen.findByText('Total differs from subtotal plus tax.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'View all validation details' }));
+    expect(screen.getByRole('tab', { name: /Validation/i })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Data' }));
+    const vendorInput = screen.getByLabelText(/Vendor name/i) as HTMLInputElement;
+    fireEvent.change(vendorInput, { target: { value: 'Changed Vendor' } });
+
+    await screen.findByText('Unsaved changes');
+    expect(screen.getAllByRole('button', { name: 'Save changes' })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(vendorInput.value).toBe('Vendor One');
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
   });
 });

@@ -103,7 +103,10 @@ export function AdminCategoriesPage() {
       <div className="page-header">
         <div>
           <h1 className="h1">Categories</h1>
-          <p className="text-muted">Manage expense categories used for extraction and review.</p>
+          <p className="text-muted">
+            Manage expense categories ({categories.length} total,{' '}
+            {categories.filter((c) => c.isActive).length} active).
+          </p>
         </div>
         <Button
           variant="primary"

@@ -6,6 +6,7 @@ import { invoicesApi } from '../api/endpoints';
 import type { InvoiceDetailDto, InvoiceStatus, UploadResultDto } from '../api/types';
 import { StatusBadge } from '../components/Badge';
 import { Button } from '../components/Button';
+import { UploadCloudIcon } from '../components/Icons';
 import { ErrorBanner, useToast } from '../components/StateBlocks';
 import { formatBytes } from '../utils/format';
 
@@ -242,8 +243,15 @@ export function UploadPage() {
             }
           }}
         >
+          <div className="dropzone-icon-badge" aria-hidden="true">
+            <UploadCloudIcon size={24} />
+          </div>
           <p className="h3">Drop invoice files here</p>
-          <p className="text-muted">Accepted formats: PDF, PNG, JPG up to 10 MB each.</p>
+          <div className="dropzone-hints">
+            <span className="badge badge-neutral">PDF / PNG / JPG</span>
+            <span className="badge badge-neutral">Max 10 MB</span>
+            <span className="badge badge-neutral">Up to 10 files</span>
+          </div>
           <input
             ref={inputRef}
             type="file"
@@ -316,7 +324,7 @@ export function UploadPage() {
                 Upload
               </Button>
               <Button variant="secondary" disabled={uploading} onClick={handleClear}>
-                Clear
+                Clear all
               </Button>
             </div>
           </div>
@@ -326,7 +334,14 @@ export function UploadPage() {
       {results.length > 0 ? (
         <div className="card stack">
           <div className="page-header">
-            <h2 className="h2">Upload results</h2>
+            <div className="stack-sm">
+              <h2 className="h2">Upload results</h2>
+              {acceptedIds.length > 0 && !allAcceptedFinished ? (
+                <span className="text-small text-muted">
+                  Processing {acceptedIds.length} accepted invoice{acceptedIds.length === 1 ? '' : 's'}...
+                </span>
+              ) : null}
+            </div>
             <Button variant="secondary" onClick={() => navigate('/invoices')}>
               View invoices
             </Button>

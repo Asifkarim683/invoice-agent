@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { ApiClientError } from '../api/client';
 import { reportsApi } from '../api/endpoints';
 import { Button } from '../components/Button';
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon } from '../components/Icons';
 import { TextInput } from '../components/Input';
 import { EmptyState, ErrorBanner, Skeleton, useToast } from '../components/StateBlocks';
-import { monthDateRange, triggerBlobDownload } from '../utils/download';
+import { monthDateRange, shiftYearMonth, triggerBlobDownload } from '../utils/download';
 import { formatCurrency, formatDate } from '../utils/format';
 
 function currentYearMonth(): string {
@@ -78,19 +79,38 @@ export function ReportsPage() {
           <p className="text-muted">Review aggregated monthly spend, executive insights, and CSV exports.</p>
         </div>
         <div className="row">
-          <TextInput
-            label="Month"
-            type="month"
-            value={period}
-            onChange={(e) => {
-              if (e.target.value) setPeriod(e.target.value);
-            }}
-          />
+          <div className="month-stepper">
+            <Button
+              variant="secondary"
+              aria-label="Previous month"
+              title="Previous month"
+              onClick={() => setPeriod((prev) => shiftYearMonth(prev, -1))}
+            >
+              <ChevronLeftIcon size={16} />
+            </Button>
+            <TextInput
+              label="Month"
+              type="month"
+              value={period}
+              onChange={(e) => {
+                if (e.target.value) setPeriod(e.target.value);
+              }}
+            />
+            <Button
+              variant="secondary"
+              aria-label="Next month"
+              title="Next month"
+              onClick={() => setPeriod((prev) => shiftYearMonth(prev, 1))}
+            >
+              <ChevronRightIcon size={16} />
+            </Button>
+          </div>
           <Button variant="primary" loading={generating} onClick={() => void handleGenerate()}>
             Generate report
           </Button>
           <Button variant="secondary" loading={exporting} onClick={() => void handleExport()}>
-            Export CSV
+            <DownloadIcon size={16} />
+            <span>Export CSV</span>
           </Button>
         </div>
       </div>
@@ -159,7 +179,9 @@ export function ReportsPage() {
               </span>
             </div>
             {report.narrative ? (
-              <p style={{ margin: 0 }}>{report.narrative}</p>
+              <div className="insights-panel">
+                <p style={{ margin: 0 }}>{report.narrative}</p>
+              </div>
             ) : (
               <div className="banner banner-warning">
                 <span>Insights are unavailable right now.</span>

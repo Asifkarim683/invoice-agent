@@ -104,6 +104,15 @@ describe('Phase 7 Dashboard, Reports, Export, and Admin', () => {
     expect(screen.getByText('50%')).toBeInTheDocument();
     expect(screen.getByText('Northwind Cloud')).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([input]) =>
+          String(input).includes('/dashboard/summary?month=')
+        )
+      ).toBe(true);
+    });
+
     fireEvent.click(screen.getByRole('link', { name: 'Reports' }));
     await screen.findByRole('heading', { name: 'Monthly reports' });
     fireEvent.click(screen.getAllByRole('button', { name: 'Generate report' })[0]);
@@ -212,5 +221,86 @@ describe('Phase 7 Dashboard, Reports, Export, and Admin', () => {
     await screen.findByText('CATEGORY_CREATED');
     fireEvent.change(screen.getByLabelText(/Action/i), { target: { value: 'NONE' } });
     await screen.findByText('No events match your filters.');
+  });
+
+  it('shows Jump to latest invoice month when selected month has 0 processed invoices and scopes Auto-approved click', async () => {
+    const requestedUrls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.endsWith('/auth/refresh')) {
+        return jsonResponse({ accessToken: 'tok-adm', expiresInSeconds: 900, user: adminUser });
+      }
+      if (url.includes('/dashboard/summary?month=2026-01')) {
+        return jsonResponse({
+          month: '2026-01',
+          totalSpend: 505.64,
+          invoicesProcessed: 1,
+          awaitingReview: 0,
+          autoApprovedRate: 1.0,
+          spendByCategory: [],
+          spendByMonth: [],
+          topVendors: [],
+        });
+      }
+      if (url.includes('/dashboard/summary')) {
+        return jsonResponse({
+          month: '2026-12',
+          totalSpend: 0,
+          invoicesProcessed: 0,
+          awaitingReview: 0,
+          autoApprovedRate: 0,
+          spendByCategory: [],
+          spendByMonth: [],
+          topVendors: [],
+        });
+      }
+      if (url.includes('/categories')) {
+        return jsonResponse([]);
+      }
+      if (url.includes('/invoices?')) {
+        return jsonResponse({
+          content: [
+            {
+              id: 'inv-jan',
+              originalFilename: 'jan.pdf',
+              status: 'AUTO_APPROVED',
+              statusReason: null,
+              vendorName: 'Northwind Cloud',
+              invoiceNumber: 'INV-1',
+              invoiceDate: '2026-01-17',
+              totalAmount: 505.64,
+              currency: 'USD',
+              overallConfidence: 0.99,
+              categoryName: 'Software',
+              uploadedByName: 'Ada Admin',
+              blockingIssuesCount: 0,
+              createdAt: '2026-12-02T00:00:00Z',
+            },
+          ],
+          page: 0,
+          size: 5,
+          totalElements: 1,
+          totalPages: 1,
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderApp('/');
+    const jumpBtn = await screen.findByRole('button', { name: 'Jump to 2026-01' });
+    fireEvent.click(jumpBtn);
+
+    await screen.findByText('Total spend (2026-01)');
+    fireEvent.click(await screen.findByRole('button', { name: /Auto-approved rate/i }));
+
+    await waitFor(() => {
+      expect(
+        requestedUrls.some(
+          (u) => u.includes('status=AUTO_APPROVED') && u.includes('from=2026-01-01') && u.includes('to=2026-01-31')
+        )
+      ).toBe(true);
+    });
   });
 });
