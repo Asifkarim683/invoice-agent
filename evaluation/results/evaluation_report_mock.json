@@ -1,0 +1,180 @@
+{
+  "metadata": {
+    "timestamp_utc": "2026-12-15T05:18:32.005241+00:00",
+    "git_commit": "f9d88310a94ac3f2eea9d7a940877d1ae0c9e9ca",
+    "mode": "mock",
+    "model": "mock-deterministic",
+    "seed": 42,
+    "api_calls": {
+      "extract": 0,
+      "categorize": 0,
+      "total": 0
+    },
+    "dataset": {
+      "path": "agents/tests/fixtures/invoices/expected.json",
+      "provenance": "Synthetic invoices generated deterministically by agents/tests/generate_samples.py (random.Random(42))",
+      "total_invoices": 50,
+      "clean_invoices": 40,
+      "seeded_error_invoices": 10,
+      "clean_line_items": 214,
+      "formats": {
+        "digital_pdf": 30,
+        "jpg": 5,
+        "scanned_pdf": 7,
+        "png": 8
+      }
+    },
+    "environment": {
+      "os": "Windows 11 (10.0.26300)",
+      "machine": "AMD64",
+      "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "python": "3.13.5",
+      "tesseract_available": false,
+      "libraries": {
+        "google-genai": "1.75.0",
+        "PyMuPDF": "1.28.2",
+        "pydantic": "2.14.4",
+        "Pillow": "12.3.0",
+        "pytesseract": "0.3.13",
+        "fastapi": "0.165.0"
+      }
+    }
+  },
+  "extraction": {
+    "total": 50,
+    "hits": {
+      "vendor_name": 50,
+      "invoice_number": 50,
+      "invoice_date": 50,
+      "total_amount": 50,
+      "tax_amount": 50,
+      "line_item_count": 50
+    },
+    "accuracy": {
+      "vendor_name": 1.0,
+      "invoice_number": 1.0,
+      "invoice_date": 1.0,
+      "total_amount": 1.0,
+      "tax_amount": 1.0,
+      "line_item_count": 1.0
+    },
+    "latency_seconds": {
+      "p50": 0.0,
+      "p95": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    }
+  },
+  "categorization": {
+    "total_lines": 214,
+    "matched_lines": 214,
+    "accuracy": 1.0,
+    "per_category": {
+      "Travel": {
+        "support": 38,
+        "tp": 38,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Software and Subscriptions": {
+        "support": 17,
+        "tp": 17,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Office Supplies": {
+        "support": 17,
+        "tp": 17,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Utilities": {
+        "support": 29,
+        "tp": 29,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Professional Services": {
+        "support": 24,
+        "tp": 24,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Marketing": {
+        "support": 31,
+        "tp": 31,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Meals and Entertainment": {
+        "support": 11,
+        "tp": 11,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Equipment": {
+        "support": 24,
+        "tp": 24,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Rent": {
+        "support": 11,
+        "tp": 11,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Other": {
+        "support": 12,
+        "tp": 12,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "latency_seconds": {
+      "p50": 0.0,
+      "p95": 0.0,
+      "mean": 0.0
+    }
+  },
+  "combined_clean_invoice_latency_seconds": {
+    "p50": 0.0,
+    "p95": 0.0,
+    "mean": 0.0
+  },
+  "errors": {
+    "top_error_types": [],
+    "examples": []
+  }
+}

@@ -1,0 +1,231 @@
+{
+  "metadata": {
+    "timestamp_utc": "2026-12-15T05:27:50.605827+00:00",
+    "git_commit": "f9d88310a94ac3f2eea9d7a940877d1ae0c9e9ca",
+    "mode": "live",
+    "model": "gemini-3.5-flash-lite",
+    "seed": 42,
+    "api_calls": {
+      "extract": 50,
+      "categorize": 40,
+      "total": 90
+    },
+    "dataset": {
+      "path": "agents/tests/fixtures/invoices/expected.json",
+      "provenance": "Synthetic invoices generated deterministically by agents/tests/generate_samples.py (random.Random(42))",
+      "total_invoices": 50,
+      "clean_invoices": 40,
+      "seeded_error_invoices": 10,
+      "clean_line_items": 214,
+      "formats": {
+        "digital_pdf": 30,
+        "jpg": 5,
+        "scanned_pdf": 7,
+        "png": 8
+      }
+    },
+    "environment": {
+      "os": "Windows 11 (10.0.26300)",
+      "machine": "AMD64",
+      "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "python": "3.13.5",
+      "tesseract_available": false,
+      "libraries": {
+        "google-genai": "1.75.0",
+        "PyMuPDF": "1.28.2",
+        "pydantic": "2.14.4",
+        "Pillow": "12.3.0",
+        "pytesseract": "0.3.13",
+        "fastapi": "0.165.0"
+      }
+    }
+  },
+  "extraction": {
+    "total": 50,
+    "hits": {
+      "vendor_name": 50,
+      "invoice_number": 50,
+      "invoice_date": 50,
+      "total_amount": 50,
+      "tax_amount": 50,
+      "line_item_count": 50
+    },
+    "accuracy": {
+      "vendor_name": 1.0,
+      "invoice_number": 1.0,
+      "invoice_date": 1.0,
+      "total_amount": 1.0,
+      "tax_amount": 1.0,
+      "line_item_count": 1.0
+    },
+    "latency_seconds": {
+      "p50": 3.069,
+      "p95": 9.787,
+      "mean": 3.982,
+      "min": 1.607,
+      "max": 15.79
+    }
+  },
+  "categorization": {
+    "total_lines": 214,
+    "matched_lines": 190,
+    "accuracy": 0.8879,
+    "per_category": {
+      "Travel": {
+        "support": 38,
+        "tp": 34,
+        "fp": 0,
+        "fn": 4,
+        "precision": 1.0,
+        "recall": 0.8947,
+        "f1": 0.9444
+      },
+      "Software and Subscriptions": {
+        "support": 17,
+        "tp": 12,
+        "fp": 0,
+        "fn": 5,
+        "precision": 1.0,
+        "recall": 0.7059,
+        "f1": 0.8276
+      },
+      "Office Supplies": {
+        "support": 17,
+        "tp": 16,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.9412,
+        "f1": 0.9697
+      },
+      "Utilities": {
+        "support": 29,
+        "tp": 23,
+        "fp": 0,
+        "fn": 6,
+        "precision": 1.0,
+        "recall": 0.7931,
+        "f1": 0.8846
+      },
+      "Professional Services": {
+        "support": 24,
+        "tp": 23,
+        "fp": 2,
+        "fn": 1,
+        "precision": 0.92,
+        "recall": 0.9583,
+        "f1": 0.9388
+      },
+      "Marketing": {
+        "support": 31,
+        "tp": 29,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.9355,
+        "f1": 0.9667
+      },
+      "Meals and Entertainment": {
+        "support": 11,
+        "tp": 9,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.8182,
+        "f1": 0.9
+      },
+      "Equipment": {
+        "support": 24,
+        "tp": 23,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.9583,
+        "f1": 0.9787
+      },
+      "Rent": {
+        "support": 11,
+        "tp": 11,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "Other": {
+        "support": 12,
+        "tp": 10,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.8333,
+        "f1": 0.9091
+      }
+    },
+    "latency_seconds": {
+      "p50": 1.566,
+      "p95": 8.593,
+      "mean": 2.606
+    }
+  },
+  "combined_clean_invoice_latency_seconds": {
+    "p50": 5.056,
+    "p95": 12.489,
+    "mean": 6.404
+  },
+  "errors": {
+    "top_error_types": [
+      [
+        "categorization_llm_error",
+        22
+      ],
+      [
+        "categorization_confusion:Other->Professional Services",
+        2
+      ]
+    ],
+    "examples": [
+      {
+        "type": "categorization_llm_error",
+        "filename": "invoice_12.pdf",
+        "detail": "AI service busy. Please try again later."
+      },
+      {
+        "type": "categorization_llm_error",
+        "filename": "invoice_13.pdf",
+        "detail": "AI service busy. Please try again later."
+      },
+      {
+        "type": "categorization_confusion:Other->Professional Services",
+        "filename": "invoice_15.pdf",
+        "line_no": 4,
+        "description": "Express Document Courier Fee",
+        "expected": "Other",
+        "actual": "Professional Services"
+      },
+      {
+        "type": "categorization_confusion:Other->Professional Services",
+        "filename": "invoice_15.pdf",
+        "line_no": 5,
+        "description": "Express Document Courier Fee",
+        "expected": "Other",
+        "actual": "Professional Services"
+      },
+      {
+        "type": "categorization_llm_error",
+        "filename": "invoice_31.jpg",
+        "detail": "AI service busy. Please try again later."
+      },
+      {
+        "type": "categorization_llm_error",
+        "filename": "invoice_32.pdf",
+        "detail": "AI service busy. Please try again later."
+      },
+      {
+        "type": "categorization_llm_error",
+        "filename": "invoice_33.pdf",
+        "detail": "AI service busy. Please try again later."
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+Evaluation Summary (mode=live, model=gemini-3.5-flash-lite, seed=42)
+Timestamp (UTC): 2026-12-15T05:27:50.605827+00:00
+Git commit: f9d88310a94ac3f2eea9d7a940877d1ae0c9e9ca
+OS / Python: Windows 11 (10.0.26300) | Python 3.13.5 | Tesseract=False
+API Calls: extract=50, categorize=40, total=90
+Dataset: 50 synthetic invoices (40 clean, 10 seeded errors, 214 clean lines)
+
+Extraction Per-Field Accuracy (N=50):
+  vendor_name        50/50 (100.0%)
+  invoice_number     50/50 (100.0%)
+  invoice_date       50/50 (100.0%)
+  total_amount       50/50 (100.0%)
+  tax_amount         50/50 (100.0%)
+  line_item_count    50/50 (100.0%)
+Extraction Latency: p50=3.069s, p95=9.787s, mean=3.982s
+
+Line-Item Categorization Accuracy (N=214 lines across 40 clean invoices): 190/214 (88.79%)
+Categorization Latency: p50=1.566s, p95=8.593s
+Combined Per-Invoice AI Latency (extract+categorize): p50=5.056s, p95=12.489s
+
+Per-Category Precision / Recall / F1:
+  Travel                       support=38 P=1.000 R=0.895 F1=0.944
+  Software and Subscriptions   support=17 P=1.000 R=0.706 F1=0.828
+  Office Supplies              support=17 P=1.000 R=0.941 F1=0.970
+  Utilities                    support=29 P=1.000 R=0.793 F1=0.885
+  Professional Services        support=24 P=0.920 R=0.958 F1=0.939
+  Marketing                    support=31 P=1.000 R=0.935 F1=0.967
+  Meals and Entertainment      support=11 P=1.000 R=0.818 F1=0.900
+  Equipment                    support=24 P=1.000 R=0.958 F1=0.979
+  Rent                         support=11 P=1.000 R=1.000 F1=1.000
+  Other                        support=12 P=1.000 R=0.833 F1=0.909
+
+Top Error Types:
+  categorization_llm_error: 22
+  categorization_confusion:Other->Professional Services: 2
+
+Error Examples (up to 3):
+  - {"type": "categorization_llm_error", "filename": "invoice_12.pdf", "detail": "AI service busy. Please try again later."}
+  - {"type": "categorization_llm_error", "filename": "invoice_13.pdf", "detail": "AI service busy. Please try again later."}
+  - {"type": "categorization_confusion:Other->Professional Services", "filename": "invoice_15.pdf", "line_no": 4, "description": "Express Document Courier Fee", "expected": "Other", "actual": "Professional Services"}

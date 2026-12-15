@@ -1,0 +1,36 @@
+Evaluation Summary (mode=mock, model=mock-deterministic, seed=42)
+Timestamp (UTC): 2026-12-15T05:18:32.005241+00:00
+Git commit: f9d88310a94ac3f2eea9d7a940877d1ae0c9e9ca
+OS / Python: Windows 11 (10.0.26300) | Python 3.13.5 | Tesseract=False
+API Calls: extract=0, categorize=0, total=0
+Dataset: 50 synthetic invoices (40 clean, 10 seeded errors, 214 clean lines)
+
+Extraction Per-Field Accuracy (N=50):
+  vendor_name        50/50 (100.0%)
+  invoice_number     50/50 (100.0%)
+  invoice_date       50/50 (100.0%)
+  total_amount       50/50 (100.0%)
+  tax_amount         50/50 (100.0%)
+  line_item_count    50/50 (100.0%)
+Extraction Latency: p50=0.000s, p95=0.000s, mean=0.000s
+
+Line-Item Categorization Accuracy (N=214 lines across 40 clean invoices): 214/214 (100.00%)
+Categorization Latency: p50=0.000s, p95=0.000s
+Combined Per-Invoice AI Latency (extract+categorize): p50=0.000s, p95=0.000s
+
+Per-Category Precision / Recall / F1:
+  Travel                       support=38 P=1.000 R=1.000 F1=1.000
+  Software and Subscriptions   support=17 P=1.000 R=1.000 F1=1.000
+  Office Supplies              support=17 P=1.000 R=1.000 F1=1.000
+  Utilities                    support=29 P=1.000 R=1.000 F1=1.000
+  Professional Services        support=24 P=1.000 R=1.000 F1=1.000
+  Marketing                    support=31 P=1.000 R=1.000 F1=1.000
+  Meals and Entertainment      support=11 P=1.000 R=1.000 F1=1.000
+  Equipment                    support=24 P=1.000 R=1.000 F1=1.000
+  Rent                         support=11 P=1.000 R=1.000 F1=1.000
+  Other                        support=12 P=1.000 R=1.000 F1=1.000
+
+Top Error Types:
+  None (0 errors)
+
+Error Examples (up to 3):

@@ -47,26 +47,80 @@ flowchart TD
 
 ---
 
-## Measured Accuracy & Verification
+## Results
 
-Measured against the 50-invoice synthetic benchmark (`agents/tests/fixtures/invoices/`: 40 varied clean layouts across 1-12 line items plus 10 seeded-error invoices) and verified by CI + live end-to-end QA (`gemini-3.5-flash-lite` for live Gemini runs):
+Evaluated on branch `eval/invoice-agent` against commit `f9d8831` (`2026-12-15`, Windows 11, 12th Gen Intel i5-12450H, 15.68 GB RAM, Java 22.0.1 / Spring Boot 3.5.16, Python 3.13.5, Node v22.20.0, MySQL 8.0.46, live Gemini model `gemini-3.5-flash-lite` unless noted otherwise). Raw logs are saved under `evaluation/results/`.
 
-| Metric | Target | Measured Result |
-|---|---|---|
-| Key-field extraction accuracy (vendor, invoice #, date, total) | >= 90% | **98.0%** (49/50 on each key field) |
-| Line-item categorization accuracy | >= 80% | **96.3%** (206/214 lines across 40 clean invoices) |
-| Seeded-error detection rate | 100% | **100%** (10/10 caught in `ValidationAndWorkflowUnitTests`) |
-| Wrong auto-approvals on seeded errors | 0 | **0** (0/10 auto-approved) |
-| Median extraction latency | < 30 s | **2.73 s** (extraction step) |
+| Metric | Value | Test set size | Date and commit |
+|---|---|---|---|
+| Extraction (`vendor_name`, `invoice_number`, `invoice_date`, `total_amount`, `tax_amount`, `line_item_count`) — unified run | **50/50 (100.0%)** (`evaluation/results/evaluation_report_live.json`) | 50 synthetic invoices | 2026-12-15 (`f9d8831`) |
+| Extraction (`vendor_name`, `invoice_number`, `invoice_date`, `total_amount`, `line_item_count`) — standalone `tests.evaluate` | **49/50 (98.0%)** (1 HTTP 429 on `invoice_46.pdf`; `evaluation/results/repro_extract_evaluate.txt`) | 50 synthetic invoices | 2026-12-15 (`f9d8831`) |
+| Extraction latency (`p50` / `p95`) | **3.069 s / 9.787 s** (standalone `tests.evaluate` median: **3.90 s**; `evaluation/results/evaluation_report_live.json`) | 50 synthetic invoices | 2026-12-15 (`f9d8831`) |
+| Line-item categorization accuracy — unified run | **190/214 (88.79%)** (`22` lines dropped on HTTP 429; `2` misclassified; `evaluation/results/evaluation_report_live.json`) | 214 lines (40 clean invoices) | 2026-12-15 (`f9d8831`) |
+| Line-item categorization accuracy — standalone `tests.evaluate_categories` | **200/214 (93.5%)** (`14` lines dropped on HTTP 429/503; `evaluation/results/repro_categorize_evaluate.txt`) | 214 lines (40 clean invoices) | 2026-12-15 (`f9d8831`) |
+| Categorization latency (`p50` / `p95`) | **1.566 s / 8.593 s** (`evaluation/results/evaluation_report_live.json`) | 40 clean invoices | 2026-12-15 (`f9d8831`) |
+| Combined AI pipeline latency (`extract + categorize` `p50` / `p95`) | **5.056 s / 12.489 s** (`evaluation/results/evaluation_report_live.json`) | 40 clean invoices | 2026-12-15 (`f9d8831`) |
+| Seeded-error validation rules (`ValidationAndWorkflowUnitTests`) | **10/10 (100%)** detected, **0** auto-approved (`evaluation/results/clean_clone_backend_mvn_test.txt`) | 10 seeded-error invoices | 2026-12-15 (`f9d8831`) |
+| Automated test suites | **55 passing** (`29` Maven + `13` pytest + `13` Vitest; `evaluation/results/clean_clone_*.txt`) | 3 suites | 2026-12-15 (`f9d8831`) |
+
+### Per-Category Precision and Recall (`evaluation/results/evaluation_report_live.json`, 214 lines)
+
+| Category | Support | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Travel | 38 | 1.000 | 0.895 | 0.944 |
+| Software and Subscriptions | 17 | 1.000 | 0.706 | 0.828 |
+| Office Supplies | 17 | 1.000 | 0.941 | 0.970 |
+| Utilities | 29 | 1.000 | 0.793 | 0.885 |
+| Professional Services | 24 | 0.920 | 0.958 | 0.939 |
+| Marketing | 31 | 1.000 | 0.935 | 0.967 |
+| Meals and Entertainment | 11 | 1.000 | 0.818 | 0.900 |
+| Equipment | 24 | 1.000 | 0.958 | 0.979 |
+| Rent | 11 | 1.000 | 1.000 | 1.000 |
+| Other | 12 | 1.000 | 0.833 | 0.909 |
+
+### Reproduce Commands
+
+```bash
+# 1. Unified evaluation (live Gemini API: 90 calls = 50 extract + 40 categorize, fixed seed 42)
+python evaluation/run_evaluation.py --mode live --model gemini-3.5-flash-lite
+
+# Offline mocked dry run of the same evaluation pipeline (0 API calls; labeled mock in output)
+python evaluation/run_evaluation.py --mode mock --seed 42
+
+# 2. Standalone repo evaluation scripts (agents/)
+cd agents
+python -m tests.evaluate
+python -m tests.evaluate_categories
+
+# 3. Clean-clone test suites (export .env vars first; MySQL required for Maven integration tests)
+MYSQL_TEST_ENABLED=true mvn -B -f backend/pom.xml test
+pytest -v agents
+npm --prefix frontend test
+```
+
+### Test Data
+
+The evaluation dataset (`agents/tests/fixtures/invoices/expected.json`) consists of **50 synthetic invoices** generated deterministically by `agents/tests/generate_samples.py` using `random.Random(42)`:
+- **40 clean invoices** (`214` line items across 10 categories; formats: `30 digital_pdf`, `7 scanned_pdf`, `8 png`, `5 jpg`, including `1` to `12` line items across varied visual layouts).
+- **10 seeded-error invoices** (`3 TOTAL_MISMATCH`, `2 DUPLICATE_INVOICE`, `2 FUTURE_DATE`, `2 MISSING_REQUIRED_FIELD`, `1 LINE_SUM_MISMATCH`).
+- No real customer or financial invoices are stored or transmitted.
+
+### Limitations
+
+- **Synthetic dataset:** Accuracy figures reflect synthetic invoices generated from predefined vendor/item templates (`generate_samples.py`) rather than real-world noisy vendor scans.
+- **Free-tier Gemini rate limits (HTTP 429/503):** Bursting 90 sequential requests on the free tier triggered transient `429`/`503` failures after retry exhaustion (`5` categorization invoices / `22` lines in `evaluation_report_live.json`, `3` categorization invoices / `14` lines in `repro_categorize_evaluate.txt`, and `1` extraction invoice in `repro_extract_evaluate.txt`). Additionally, `GEMINI_MODEL=gemini-3.8-flash` timed out with HTTP 504 during clean-clone E2E verification whereas `gemini-3.5-flash-lite` succeeded.
+- **Semantic categorization boundary:** `Express Document Courier Fee` (2 line items in `invoice_15.pdf`) was misclassified as `Professional Services` instead of `Other`.
+- **Tesseract absent in local Windows run:** Because the `tesseract` binary was not installed locally (`Tesseract=False`), `7` scanned PDFs and `13` raster images used Gemini multimodal image fallback rather than local Tesseract OCR.
+- **Local Docker unavailable:** Docker CLI was not installed on the local Windows host, so `docker compose up` was not run locally; container builds (`docker compose config -q`, `docker compose build`) and empty-database Flyway migrations are verified in `.github/workflows/ci.yml` (`ubuntu-latest`, `mysql:8.4`, run `46864013769` on `main` @ `f9d8831` green).
 
 ### Test & CI Coverage
 
 | Layer | Suite | Verified Count | Scope Covered |
 |---|---|---|---|
-| Backend (`Maven + MySQL`) | `mvn -B test` | **29 tests** | Flyway schema & restricted app-user checks, auth/lockout/refresh rotation/reuse, RBAC & ownership, multipart validation, agent error recovery, optimistic locking (`409`), CSV formula sanitization, CORS/security headers |
-| AI Agents (`pytest`) | `pytest` | **13 tests** | `X-Internal-Key` auth, spoofed/corrupt/empty file rejection, schema normalization across varied vendor layouts, single-retry on invalid JSON, 429 backoff & safe 503 mapping, prompt-injection isolation, categorization & reporting |
+| Backend (`Maven + MySQL`) | `MYSQL_TEST_ENABLED=true mvn -B test` | **29 tests** | Flyway schema & restricted app-user checks, auth/lockout/refresh rotation/reuse, RBAC & ownership, multipart validation, agent error recovery, optimistic locking (`409`), CSV formula sanitization, CORS/security headers |
+| AI Agents (`pytest`) | `pytest -v` | **13 tests** | `X-Internal-Key` auth, spoofed/corrupt/empty file rejection, schema normalization across varied vendor layouts, single-retry on invalid JSON, 429 backoff & safe 503 mapping, prompt-injection isolation, categorization & reporting |
 | Frontend (`Vitest + RTL`) | `npm test` | **13 tests** | Memory-only token auth & session-expiry modal, RBAC route guards, login/register validation & toggles, month steppers & Dashboard card filters, quick filter chips, Review Queue badges, inline validation & sticky Save/Discard bar, Admin controls |
-| CI Pipeline | `.github/workflows/ci.yml` | 4 jobs | Provisioning restricted `ci_app` MySQL privileges, Flyway migration validation, Maven tests & JAR package, pytest, Vitest & Vite build, `docker compose config` & image builds |
+| CI Pipeline | `.github/workflows/ci.yml` | 4 jobs | Provisioning restricted `ci_app` MySQL privileges, Flyway migration validation on empty MySQL 8.4, Maven tests & JAR package, pytest, Vitest & Vite build, `docker compose config -q` & `docker compose build` (`main` @ `f9d8831`: green) |
 
 ---
 
@@ -191,30 +245,34 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Services started:
-- **Frontend:** `http://localhost:5173`
+Services started by `docker-compose.yml`:
+- **MySQL:** `localhost:3306`
 - **Backend API:** `http://localhost:8080/api/v1` (health: `http://localhost:8080/actuator/health`)
 - **Agent Service (internal):** `http://localhost:8001/health`
+
+Note: `docker-compose.yml` does not include a `frontend` container; run `cd frontend && npm ci && npm run dev` locally to serve the UI at `http://localhost:5173`.
 
 To bootstrap an initial Admin account in development, temporarily set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env` for the first startup, then remove them.
 
 ### Option 2: Local Development Without Docker
 
+Export `.env` variables into your shell before starting `backend` or `agents` (and set `GEMINI_MODEL=gemini-3.5-flash-lite`).
+
 ```bash
-# 1. Start MySQL
+# 1. Start MySQL (via Docker or local MySQL 8.x instance)
 docker compose up mysql
 
-# 2. Backend API (port 8080)
+# 2. Backend API (port 8080; load .env vars first)
 cd backend && mvn spring-boot:run
 
-# 3. AI Agent Service (port 8001)
+# 3. AI Agent Service (port 8001; load .env vars first)
 cd agents && python -m venv .venv
 # Windows: .venv\Scripts\activate  |  Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --port 8001 --reload
 
 # 4. Frontend SPA (port 5173)
-cd frontend && npm install && npm run dev
+cd frontend && npm ci && npm run dev
 ```
 
 ### Seeding Demo Invoices
@@ -228,14 +286,18 @@ python scripts/seed_demo.py --api-url http://localhost:8080/api/v1 --email <user
 ## Running Tests & Accuracy Evaluation
 
 ```bash
-# Backend unit & MySQL integration tests (requires MYSQL_TEST_ENABLED=true and configured DB env vars)
-cd backend && mvn -B test
+# Backend unit & MySQL integration tests (load .env and set MYSQL_TEST_ENABLED=true)
+cd backend && MYSQL_TEST_ENABLED=true mvn -B test
 
 # FastAPI agent suite
 cd agents && pytest -v
 
-# 50-invoice synthetic extraction & categorization benchmark
-cd agents && python -m tests.evaluate
+# Unified reproducible evaluation suite (live Gemini or offline mock)
+python evaluation/run_evaluation.py --mode live --model gemini-3.5-flash-lite
+python evaluation/run_evaluation.py --mode mock --seed 42
+
+# Standalone repo evaluation scripts (50-invoice extraction & 40-invoice categorization)
+cd agents && python -m tests.evaluate && python -m tests.evaluate_categories
 
 # Frontend build & Vitest suite
 cd frontend && npm run build && npm test
@@ -298,6 +360,6 @@ unset MYSQL_PWD
 
 - [x] Automated test suites passing (`29` Maven tests against MySQL 8.0, `13` pytest tests, `13` Vitest UI/workflow tests, clean `tsc -b && vite build`)
 - [x] Live end-to-end API and multi-viewport (`360px` / `768px` / `820px` / `1280px`) browser verification completed on local stack
-- [x] Extraction & categorization accuracy benchmarks measured and documented (`98.0%` field accuracy, `96.3%` category accuracy, `0` false auto-approvals)
+- [x] Extraction & categorization accuracy benchmarks measured and documented (`50/50 = 100.0%` unified / `49/50 = 98.0%` standalone extraction; `190/214 = 88.79%` unified / `200/214 = 93.5%` standalone categorization; `10/10` seeded errors detected, `0` false auto-approvals)
 - [x] Secrets scan clean; `.env` excluded from Git
 - [ ] Live production deploy to Vercel/Railway, slow-3G/offline (`UI-02`/`UI-03`) & Lighthouse (`A11Y-02`) pass, scratch-DB restore drill, and demo recording
